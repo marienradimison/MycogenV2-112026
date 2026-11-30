@@ -33,7 +33,7 @@ MODULES = [
         ("diagnostic:dst_list", "bi-capsule", "Antibiogramme (DST)", "diagnostic.view_dst",
          "Antibiogrammes phénotypiques", None),
         ("diagnostic:quantiferon_list", "bi-activity", "QuantiFERON-TB", "diagnostic.view_quantiferon",
-         "QuantiFERON-TB Gold Plus : plaques ELISA, résultats, fiches de résultats",
+         "QuantiFERON-TB Gold Plus : runs ELISA, résultats, fiches de résultats",
          lambda r: r.path.startswith(("/diagnostic/quantiferon/", "/diagnostic/qftrun/"))),
     ]},
     {"key": "research", "label": "Recherche", "icon": "bi-journal-bookmark", "items": [
@@ -98,6 +98,8 @@ def culture_page(request, medium):
     """Culture LJ / MGIT : même liste et mêmes fiches ; le milieu décide du sous-module surligné."""
     path = request.path
     if medium == "LJ" and path.startswith("/diagnostic/lj/"):
+        return True
+    if medium == "MGIT" and path.startswith("/diagnostic/mgit/"):
         return True
     if not path.startswith("/diagnostic/culture/"):
         return False

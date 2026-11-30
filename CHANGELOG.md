@@ -40,6 +40,34 @@ des inventaires pour les rôles SL et MB).
 
 ---
 
+## 2026-11-30 — Validation, documents qualité, run ELISA, culture MGIT
+
+Migrations : `diagnostic.0015_run_elisa_mgit` (recalcule le délai de positivité des MGIT positives d'après la date de
+pousse), `diagnostic.0016_run_elisa_standards`, `quality.0004_document_statut_valide`.
+
+### Modifié
+
+- **Validation** : bouton « Valider la sélection » en haut, à côté de l'export CSV ; filtre « Rendu du / au » sur la
+  **date de rendu** (validation, sinon date du résultat).
+- **Documents qualité** : nouveau statut « Validé » (approbation signée toujours possible).
+- **QuantiFERON** : « Plaques QuantiFERON (ELISA) » devient **« Run ELISA »** ; saisie groupée des résultats en
+  **IU/mL** (Nil, TB1, TB2, Mitogène) en plus des DO brutes, différences et interprétation calculées.
+- **Culture MGIT** : formulaire sans tubes / cotation LJ / nombre de colonies, « Date de sortie culture », durée
+  d'incubation et délai de positivité (date de pousse − ensemencement) calculés.
+
+### Ajouté
+
+- **Nouveau run ELISA en une page**, sur le modèle « Fiche résultat QuantiFERON®-TB Gold Plus » : informations du
+  test, standards saisis en DO moyenne / %CV / résultat QC (ou pente et interception manuelles), courbe et validité
+  calculées en direct, blocs patients (n° d'échantillon avec nom / projet / prescripteur affichés, 4 DO, résultat
+  immédiat) ; « Générer / Imprimer la fiche » enregistre et ouvre les fiches. Les DO des standards en double restent
+  acceptées pour les runs existants. *Fichiers : `templates/diagnostic/qft_run_new.html`, `apps/diagnostic/qft.py`*
+- **Culture MGIT → Sortie culture** : sortie groupée des cultures en cours (positive avec date de pousse, négative
+  à partir de 42 jours, contaminée), recherche et filtres. *Fichiers : `apps/diagnostic/mgit.py`,
+  `templates/diagnostic/mgit_exit.html`*
+
+---
+
 ## 2026-11-28 — Retours terrain
 
 Migration : `core.0028_patient_tb_history_unknown`.

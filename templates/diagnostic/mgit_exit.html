@@ -1,0 +1,101 @@
+{% extends "base.html" %}{% load lims %}
+{% block title %}Culture MGIT — sortie culture{% endblock %}
+{% block content %}
+<div class="page-title">
+  {% url 'diagnostic:culture_list' as list_url %}{% include "generic/_back.html" with fallback=list_url|add:"?medium=MGIT" %}
+  <div class="icon"><i class="bi bi-moisture"></i></div>
+  <div><h1>Culture MGIT</h1></div>
+</div>
+{% include "generic/_tabs.html" %}
+
+<form method="get" class="card card-body py-2 mb-3">
+  <input type="hidden" name="date" value="{{ date|date:'Y-m-d' }}">
+  {% if due %}<input type="hidden" name="filtre" value="42">{% endif %}
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4"><label class="form-label small mb-1">Rechercher un échantillon</label>
+      <div class="input-group input-group-sm"><span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input class="form-control" name="q" value="{{ search.q }}" placeholder="N° échantillon, patient, identifiant externe"></div></div>
+    <div class="col-md-3"><label class="form-label small mb-1">Mois d'ensemencement</label>
+      <select class="form-select form-select-sm" name="mois"><option value="">Tous les mois</option>
+        {% for m, label in months %}<option value="{{ m }}" {% if m == search.mois %}selected{% endif %}>{{ label|capfirst }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label small mb-1">Date d'ensemencement</label>
+      <input class="form-control form-control-sm" type="date" name="ensemence" value="{{ search.ensemence }}"></div>
+    <div class="col-md-2 d-flex gap-1"><button class="btn btn-sm btn-primary flex-grow-1"><i class="bi bi-funnel"></i> Filtrer</button>
+      {% if search.q or search.mois or search.ensemence %}<a class="btn btn-sm btn-light" title="Effacer la recherche" href="?date={{ date|date:'Y-m-d' }}"><i class="bi bi-x-lg"></i></a>{% endif %}</div>
+  </div>
+</form>
+
+<form method="post" id="exit-form">{% csrf_token %}
+  <input type="hidden" name="querystring" value="{{ querystring }}">
+  <div class="card mb-3"><div class="card-body row g-3 align-items-end">
+    <div class="col-md-3"><label class="form-label">Date de sortie</label>
+      <input class="form-control" type="date" name="date" id="exit-date" value="{{ date|date:'Y-m-d' }}" required></div>
+    <div class="col-md-9 small text-muted">Choisir le résultat des cultures sorties de l'automate. Positive : indiquer la date de pousse
+      détectée (délai de positivité = pousse − ensemencement). Négative : à partir de {{ limit }} jours sans pousse.
+      Durée d'incubation = sortie − ensemencement. Les cultures sans résultat restent en cours.</div>
+  </div></div>
+
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <span class="small text-muted">Afficher :</span>
+    <a class="btn btn-sm {% if not due %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?date={{ date|date:'Y-m-d' }}&q={{ search.q|urlencode }}&mois={{ search.mois }}&ensemence={{ search.ensemence }}">Toutes les cultures en cours</a>
+    <a class="btn btn-sm {% if due %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?filtre=42&date={{ date|date:'Y-m-d' }}&q={{ search.q|urlencode }}&mois={{ search.mois }}&ensemence={{ search.ensemence }}">≥{{ limit }} jours <span class="badge text-bg-light">{{ n_due }}</span></a>
+  </div>
+
+  <div class="card">
+    <div class="card-header d-flex align-items-center">{{ cultures|length }} culture(s) sur {{ total }} en cours
+      <div class="ms-auto d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="all-negative">Négatives : toutes ≥ {{ limit }} j</button>
+        <button class="btn btn-sm btn-primary"><i class="bi bi-box-arrow-right"></i> Enregistrer les sorties</button>
+      </div></div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>N° échantillon</th><th>Patient</th><th>Ensemencée le</th><th class="text-end">Jours</th>
+          <th>Résultat</th><th>Pousse détectée le</th><th class="text-end">Durée d'incubation</th><th class="text-end">Délai de positivité</th></tr></thead>
+        <tbody>
+        {% for c in cultures %}
+          <tr class="exit-row" data-start="{{ c.inoculated_on|date:'Y-m-d' }}" data-negative="{% if c.can_negative %}1{% endif %}">
+            <td><input type="hidden" name="cultures" value="{{ c.pk }}"><a class="mono fw-semibold" href="{{ c.get_absolute_url }}" target="_blank">{{ c.sample.code }}</a></td>
+            <td class="small">{{ c.sample.patient.full_name|default:"—" }}</td>
+            <td>{{ c.inoculated_on|date:"d/m/Y" }}</td>
+            <td class="text-end {% if c.can_negative %}fw-semibold{% endif %}">{{ c.days }}</td>
+            <td><select class="form-select form-select-sm result" name="result_{{ c.pk }}"><option value="">— en cours</option>
+              {% for k, label in results %}<option value="{{ k }}" {% if k == "NEGATIVE" and not c.can_negative %}disabled{% endif %}>{{ label }}</option>{% endfor %}</select></td>
+            <td><input class="form-control form-control-sm growth" type="date" name="growth_{{ c.pk }}" min="{{ c.inoculated_on|date:'Y-m-d' }}" disabled></td>
+            <td class="text-end incubation small"></td><td class="text-end ttp small"></td>
+          </tr>
+        {% empty %}<tr><td colspan="8" class="text-center text-muted py-4">Aucune culture MGIT en cours{% if search.q or search.mois or search.ensemence or due %} pour ces critères{% endif %}.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</form>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+  var exitDate = document.getElementById('exit-date');
+  function days(a, b) { if (!a || !b) return ''; var d = Math.round((new Date(b) - new Date(a)) / 86400000); return d >= 0 ? d + ' j' : ''; }
+  function update(row) {
+    var result = row.querySelector('.result').value, growth = row.querySelector('.growth');
+    growth.disabled = result !== 'POSITIVE';
+    if (growth.disabled) growth.value = '';
+    growth.max = exitDate.value;
+    row.querySelector('.incubation').textContent = result ? days(row.dataset.start, exitDate.value) : '';
+    row.querySelector('.ttp').textContent = result === 'POSITIVE' ? days(row.dataset.start, growth.value || exitDate.value) : '';
+  }
+  var rows = Array.prototype.slice.call(document.querySelectorAll('.exit-row'));
+  rows.forEach(function (r) { r.addEventListener('change', function () { update(r); }); r.addEventListener('input', function () { update(r); }); update(r); });
+  exitDate.addEventListener('change', function () { rows.forEach(update); });
+  document.getElementById('all-negative').addEventListener('click', function () {
+    rows.forEach(function (r) { var s = r.querySelector('.result'); if (r.dataset.negative && !s.value) { s.value = 'NEGATIVE'; update(r); } });
+  });
+  // seules les lignes avec un résultat sont envoyées
+  document.getElementById('exit-form').addEventListener('submit', function () {
+    rows.forEach(function (r) {
+      if (!r.querySelector('.result').value) r.querySelectorAll('input, select').forEach(function (el) { el.disabled = true; });
+    });
+  });
+})();
+</script>
+{% endblock %}

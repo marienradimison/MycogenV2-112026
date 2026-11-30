@@ -35,18 +35,26 @@ def q2(value):
 
 
 class Curve:
-    """Courbe standard d'une plaque (DO des standards en double)."""
+    """Courbe standard d'un run ELISA.
 
-    def __init__(self, ods):
-        # ods : {"S1": (DO1, DO2), …}
+    Standards : DO moyenne saisie (ou moyenne des DO en double), %CV saisi (ou calculé sur les doubles de S1 / S2),
+    résultat QC saisi (« Réussi » / « Échec ») ou évalué selon la notice. Courbe : régression ln(moyenne) sur ln(conc.)
+    de S1–S3, ou pente et interception saisies (manual). Test valide : 4 standards « Réussi » et r ≥ 0,98
+    (r non exigé si la courbe est saisie manuellement et incalculable)."""
+
+    def __init__(self, ods, means=None, cvs=None, qcs=None, manual=None):
+        means, cvs, qcs = means or {}, cvs or {}, qcs or {}
         self.rows = []
         for name, conc in STANDARDS:
             values = [v for v in ods.get(name, ()) if v is not None]
-            mean = sum(values) / len(values) if values else None
-            cv = None
-            if len(values) == 2 and mean and name in ("S1", "S2"):
+            mean = means.get(name)
+            if mean is None and values:
+                mean = sum(values) / len(values)
+            cv = cvs.get(name)
+            if cv is None and len(values) == 2 and mean and name in ("S1", "S2"):
                 cv = Decimal(statistics.stdev([float(v) for v in values]) / float(mean) * 100)
-            self.rows.append({"name": name, "conc": conc, "values": values, "mean": mean, "cv": cv})
+            self.rows.append({"name": name, "conc": conc, "values": values, "mean": mean, "cv": cv,
+                              "qc_input": qcs.get(name) or ""})
         self.slope = self.intercept = self.r = None
         points = [(math.log(float(r["conc"])), math.log(float(r["mean"])))
                   for r in self.rows[:3] if r["mean"] and r["mean"] > 0]
@@ -60,28 +68,34 @@ class Curve:
                 self.slope = sxy / sxx
                 self.intercept = my - self.slope * mx
                 self.r = sxy / math.sqrt(sxx * syy) if syy else 1.0
+        self.manual = bool(manual and manual[0] is not None and manual[1] is not None)
+        if self.manual:
+            self.slope, self.intercept = float(manual[0]), float(manual[1])
         self.qc()
 
     def qc(self):
         for r in self.rows:
-            ok, mean, values = True, r["mean"], r["values"]
-            if mean is None or len(values) < 2:
+            mean, values = r["mean"], r["values"]
+            if r["qc_input"]:                      # résultat QC saisi
+                r["ok"] = r["qc_input"] == "PASS"
+                continue
+            if mean is None:
                 ok = False
             elif r["name"] == "S1":
                 ok = mean >= Decimal("0.600") and (r["cv"] is None or r["cv"] <= 15)
             elif r["name"] == "S2":
                 ok = r["cv"] is None or r["cv"] <= 15
             else:
-                ok = all(abs(v - mean) <= Decimal("0.040") for v in values)
+                ok = all(abs(v - mean) <= Decimal("0.040") for v in values) if len(values) == 2 else True
                 if r["name"] == "S4":
                     ok = ok and mean <= Decimal("0.150")
             r["ok"] = ok
-        self.r_ok = self.r is not None and self.r >= 0.98
+        self.r_ok = (self.r is not None and self.r >= 0.98) or (self.manual and self.r is None)
         self.valid = self.slope is not None and self.r_ok and all(r["ok"] for r in self.rows)
 
     def concentration(self, od):
         """DO → UI/mL (Decimal, 2 décimales) ; None si la courbe n'est pas calculable."""
-        if od is None or self.slope is None:
+        if od is None or self.slope is None or not self.slope:
             return None
         if od <= 0:
             return Decimal("0.00")

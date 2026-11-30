@@ -109,6 +109,22 @@ def validation_tabs(cruds):
     return tabs
 
 
+def rendered_between(qs, d_from, d_to):
+    """Filtre sur la DATE DE RENDU (cf. rendered_on) : validation si le résultat est validé, sinon date du résultat
+    (culture) ou date d'analyse."""
+    if not (d_from or d_to):
+        return qs
+    other = "result_date" if qs.model._meta.model_name == "culture" else "test_date"
+    validated, pending = Q(validated_at__isnull=False), Q(validated_at__isnull=True)
+    if d_from:
+        validated &= Q(validated_at__date__gte=d_from)
+        pending &= Q(**{f"{other}__gte": d_from})
+    if d_to:
+        validated &= Q(validated_at__date__lte=d_to)
+        pending &= Q(**{f"{other}__lte": d_to})
+    return qs.filter(validated | pending)
+
+
 def with_results(qs):
     """Seules les analyses dont le résultat est saisi : une culture encore en étuve (« En cours ») est exclue."""
     if any(f.name == "result" for f in qs.model._meta.fields) and qs.model._meta.model_name == "culture":
@@ -130,10 +146,7 @@ def collect_rows(cruds, f, limit=500):
         crud = tab["crud"]
         qs = tab["qs"]().filter(result_status__in=statuses).select_related(
             "sample", "sample__patient", "sample__project", "performed_by", "validated_by")
-        if d_from:
-            qs = qs.filter(test_date__gte=d_from)
-        if d_to:
-            qs = qs.filter(test_date__lte=d_to)
+        qs = rendered_between(qs, d_from, d_to)
         if f["projet"].isdigit():
             qs = qs.filter(sample__project_id=f["projet"])
         if f["q"]:

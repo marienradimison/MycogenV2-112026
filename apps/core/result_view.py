@@ -65,11 +65,17 @@ def result_context(obj, extra_details=()):
             continue
         if obj._meta.model_name == "dst" and f.name in ("panel", "results"):
             continue
+        if obj._meta.model_name == "culture" and obj.medium == "MGIT" and f.name in ("tube_count", "lj_grade",
+                                                                                  "colony_count", "tube_number"):
+            continue   # champs propres à la culture LJ
         if obj._meta.model_name == "genexperttest" and (
                 (obj.assay == "ULTRA" and f.name in GX_XDR_FIELDS) or (obj.assay == "XDR" and f.name == "rif_result")):
             continue   # GNX-RIF : seule la rifampicine ; GNX-XDR : pas de RIF
         value = render_value(obj, f.name)
-        general.append((f.verbose_name[:1].upper() + f.verbose_name[1:], EMPTY if value == "—" else value))
+        label = f.verbose_name[:1].upper() + f.verbose_name[1:]
+        if obj._meta.model_name == "culture" and f.name == "result_date" and obj.medium == "MGIT":
+            label = "Date de sortie culture"
+        general.append((label, EMPTY if value == "—" else value))
     if obj._meta.model_name == "dst":
         for code, name, value, label in obj.drug_results:
             general.append((f"{name} ({code})", f"{value} — {label}" if value else EMPTY))

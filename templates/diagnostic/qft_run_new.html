@@ -1,0 +1,207 @@
+{% extends "base.html" %}{% load lims %}
+{% block title %}Nouveau run ELISA — QuantiFERON{% endblock %}
+{% block content %}
+<div class="page-title">
+  {% url 'diagnostic:qftrun_list' as list_url %}{% include "generic/_back.html" with fallback=list_url %}
+  <div class="icon"><i class="bi bi-grid-3x3-gap"></i></div>
+  <div>
+    <div class="small text-muted"><a href="{% url 'diagnostic:qftrun_list' %}">Runs ELISA</a></div>
+    <h1>Fiche résultat QuantiFERON®-TB Gold Plus</h1>
+  </div>
+</div>
+<p class="text-muted small">Saisissez les valeurs dans le formulaire. « Générer / Imprimer la fiche » enregistre le run et ses résultats,
+  puis produit une page A4 par patient (choisir « Enregistrer au format PDF » pour un fichier).</p>
+{% if errors %}<div class="alert alert-danger py-2"><ul class="mb-0">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+<form method="post" id="elisa-form" autocomplete="off">{% csrf_token %}
+  <fieldset class="elisa-box">
+    <legend>Informations sur le test</legend>
+    <div class="row g-3">
+      <div class="col-md-6"><label class="form-label">Date</label>
+        <input class="form-control" type="date" name="run_date" value="{% if post.run_date %}{{ post.run_date }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}" required></div>
+      <div class="col-md-6"><label class="form-label">Opérateur</label>
+        <select class="form-select" name="operator">{% for u in users %}<option value="{{ u.pk }}" {% if post.operator %}{% if post.operator == u.pk|stringformat:"s" %}selected{% endif %}{% elif u.pk == request.user.pk %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></div>
+      <div class="col-md-6"><label class="form-label">Numéro de lot</label>
+        <input class="form-control" name="kit_lot" value="{{ post.kit_lot }}" maxlength="30"></div>
+      <div class="col-md-6"><label class="form-label">N° de run <span class="text-muted small">(facultatif : QFT-aaaa-mm-jj par défaut)</span></label>
+        <input class="form-control" name="run_id" value="{{ post.run_id }}" maxlength="40"></div>
+    </div>
+  </fieldset>
+
+  <fieldset class="elisa-box">
+    <legend>Standards</legend>
+    <div class="table-responsive"><table class="table table-borderless align-middle mb-2 elisa-std">
+      <thead><tr><th>Std</th><th>Conc.</th><th>Moyenne</th><th>%CV</th><th>Résultat QC</th></tr></thead>
+      <tbody>
+      {% for i, name, conc, mean, cv, qc in standards %}
+        <tr data-std="{{ i }}">
+          <td class="fw-semibold">{{ name }}</td><td>{{ conc|floatformat:2 }}</td>
+          <td><input class="form-control mean" name="s{{ i }}_mean" value="{{ mean }}" inputmode="decimal"></td>
+          <td><input class="form-control cv" name="s{{ i }}_cv" value="{{ cv }}" inputmode="decimal" {% if i > 2 %}placeholder="Non applicable"{% endif %}></td>
+          <td><select class="form-select qc" name="s{{ i }}_qc">{% for k, label in qc_choices %}<option value="{{ k }}" {% if k == qc %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <div id="curve-line">Interception : <b id="c-int">—</b> &nbsp; Pente : <b id="c-slope">—</b> &nbsp; r : <b id="c-r">—</b></div>
+    <div id="validity" class="fw-semibold mt-1"></div>
+    <div class="form-check mt-2">
+      <input class="form-check-input" type="checkbox" name="manual_curve" id="manual-curve" {% if post.manual_curve %}checked{% endif %}>
+      <label class="form-check-label" for="manual-curve">Saisir la pente et l'interception manuellement</label>
+    </div>
+    <div class="row g-2 mt-1" id="manual-fields" hidden>
+      <div class="col-md-3"><label class="form-label small mb-0">Pente</label><input class="form-control form-control-sm" name="slope" id="m-slope" inputmode="decimal" value="{{ post.slope }}"></div>
+      <div class="col-md-3"><label class="form-label small mb-0">Interception</label><input class="form-control form-control-sm" name="intercept" id="m-int" inputmode="decimal" value="{{ post.intercept }}"></div>
+    </div>
+    <p class="small text-muted mt-2 mb-0">Courbe : régression linéaire ln(moyenne) = interception + pente × ln(conc.) sur S1–S3. Un %CV laissé vide s'imprime
+      « Non applicable ». Le test ELISA est valide si les 4 standards sont « Réussi » et r ≥ 0,98 (QC « automatique » : critères de la notice).
+      Une DO patient non numérique (ex. « OVER ») est comptée 4,000.</p>
+  </fieldset>
+
+  <fieldset class="elisa-box">
+    <legend>Patients</legend>
+    <div id="patients">
+      {% for p in patients %}
+      <div class="elisa-patient">
+        <div class="d-flex align-items-center mb-2"><b class="patient-title">Patient {{ forloop.counter }}</b>
+          <button type="button" class="btn btn-sm btn-link text-danger ms-auto remove-patient" title="Retirer ce patient"><i class="bi bi-x-lg"></i></button></div>
+        <div class="row g-2">
+          <div class="col-md-6"><label class="form-label">N° échantillon (ID patient sur la fiche)</label>
+            <input class="form-control mono sample" name="sample" value="{{ p.sample }}" placeholder="26-0000"></div>
+          <div class="col-md-6"><label class="form-label">Nom et prénoms</label><input class="form-control info-patient" readonly tabindex="-1"></div>
+          <div class="col-md-6"><label class="form-label">Projet</label><input class="form-control info-project" readonly tabindex="-1"></div>
+          <div class="col-md-6"><label class="form-label">Prescripteur</label><input class="form-control info-requester" readonly tabindex="-1"></div>
+          <div class="col-6 col-md-3"><label class="form-label">DO Nil</label><input class="form-control od" data-tube="nil" name="od_nil" value="{{ p.od_nil }}" inputmode="decimal"></div>
+          <div class="col-6 col-md-3"><label class="form-label">DO TB1</label><input class="form-control od" data-tube="tb1" name="od_tb1" value="{{ p.od_tb1 }}" inputmode="decimal"></div>
+          <div class="col-6 col-md-3"><label class="form-label">DO TB2</label><input class="form-control od" data-tube="tb2" name="od_tb2" value="{{ p.od_tb2 }}" inputmode="decimal"></div>
+          <div class="col-6 col-md-3"><label class="form-label">DO Mit</label><input class="form-control od" data-tube="mitogen" name="od_mitogen" value="{{ p.od_mitogen }}" inputmode="decimal"></div>
+        </div>
+        <div class="small mt-2 patient-result text-muted">Saisir les 4 DO pour obtenir le résultat</div>
+      </div>
+      {% endfor %}
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="add-patient"><i class="bi bi-plus"></i> Ajouter un patient</button>
+  </fieldset>
+
+  <div class="d-flex flex-wrap gap-2">
+    <button class="btn btn-primary btn-lg" name="action" value="print"><i class="bi bi-printer"></i> Générer / Imprimer la fiche</button>
+    <button class="btn btn-outline-primary btn-lg" name="action" value="save"><i class="bi bi-check-lg"></i> Enregistrer seulement</button>
+    <button type="button" class="btn btn-outline-secondary btn-lg" id="load-example">Charger l'exemple</button>
+    <a class="btn btn-outline-secondary btn-lg" href="{% url 'diagnostic:qftrun_new' %}">Nouvelle saisie</a>
+  </div>
+</form>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+  var form = document.getElementById('elisa-form'), box = document.getElementById('patients');
+  var CONC = [4, 1, 0.25, 0], curve = {slope: null, intercept: null};
+  function num(v) { v = (v || '').toString().replace(',', '.').trim(); return v === '' || isNaN(+v) ? null : +v; }
+  function od(v) { var n = num(v); return n === null && (v || '').trim() ? 4 : n; }   // OVER, > 4… → 4,000
+  function fr(v, d) { return v === null || v === undefined || isNaN(v) ? '—' : v.toFixed(d).replace('.', ','); }
+  var rows = [].slice.call(document.querySelectorAll('.elisa-std tbody tr'));
+
+  function autoQc(i, mean, cv) {
+    if (mean === null) return false;
+    if (i === 1) return mean >= 0.6 && (cv === null || cv <= 15);
+    if (i === 2) return cv === null || cv <= 15;
+    if (i === 4) return mean <= 0.15;
+    return true;
+  }
+  function computeCurve() {
+    var pts = [], qcOk = true;
+    rows.forEach(function (tr, k) {
+      var mean = num(tr.querySelector('.mean').value), cv = num(tr.querySelector('.cv').value), qc = tr.querySelector('.qc').value;
+      var ok = qc ? qc === 'PASS' : autoQc(k + 1, mean, cv);
+      qcOk = qcOk && ok;
+      if (k < 3 && mean > 0) pts.push([Math.log(CONC[k]), Math.log(mean)]);
+    });
+    var slope = null, intercept = null, r = null;
+    if (pts.length >= 2) {
+      var mx = pts.reduce(function (s, p) { return s + p[0]; }, 0) / pts.length, my = pts.reduce(function (s, p) { return s + p[1]; }, 0) / pts.length;
+      var sxx = 0, sxy = 0, syy = 0;
+      pts.forEach(function (p) { sxx += (p[0] - mx) * (p[0] - mx); sxy += (p[0] - mx) * (p[1] - my); syy += (p[1] - my) * (p[1] - my); });
+      if (sxx) { slope = sxy / sxx; intercept = my - slope * mx; r = syy ? sxy / Math.sqrt(sxx * syy) : 1; }
+    }
+    var manual = document.getElementById('manual-curve').checked;
+    document.getElementById('manual-fields').hidden = !manual;
+    if (manual) { slope = num(document.getElementById('m-slope').value); intercept = num(document.getElementById('m-int').value); }
+    curve = {slope: slope, intercept: intercept};
+    document.getElementById('c-int').textContent = fr(intercept, 4);
+    document.getElementById('c-slope').textContent = fr(slope, 4);
+    document.getElementById('c-r').textContent = fr(r, 2);
+    var rOk = (r !== null && r >= 0.98) || (manual && r === null);
+    var valid = slope && intercept !== null && rOk && qcOk && rows.every(function (tr) { return num(tr.querySelector('.mean').value) !== null || manual; });
+    var v = document.getElementById('validity');
+    v.textContent = valid ? 'Test ELISA valide' : 'Test ELISA non valide (ou standards incomplets)';
+    v.className = 'fw-semibold mt-1 ' + (valid ? 'text-success' : 'text-danger');
+    box.querySelectorAll('.elisa-patient').forEach(patientResult);
+  }
+  function conc(v) {
+    if (v === null || !curve.slope || curve.intercept === null) return null;
+    return v <= 0 ? 0 : Math.exp((Math.log(v) - curve.intercept) / curve.slope);
+  }
+  function iu(v) { return v === null ? '—' : v > 10 ? '> 10' : fr(Math.round(v * 100) / 100, 2); }
+  function patientResult(el) {
+    var vals = {}, all = true;
+    el.querySelectorAll('.od').forEach(function (i) { vals[i.dataset.tube] = od(i.value); if (vals[i.dataset.tube] === null) all = false; });
+    var out = el.querySelector('.patient-result');
+    if (!all) { out.textContent = 'Saisir les 4 DO pour obtenir le résultat'; out.className = 'small mt-2 patient-result text-muted'; return; }
+    var n = conc(vals.nil), t1 = conc(vals.tb1), t2 = conc(vals.tb2), m = conc(vals.mitogen);
+    if (n === null) { out.textContent = 'Courbe standard incomplète : résultat non calculable'; return; }
+    n = Math.round(n * 100) / 100; t1 = Math.round(t1 * 100) / 100; t2 = Math.round(t2 * 100) / 100; m = Math.round(m * 100) / 100;
+    var res;
+    if (n > 8) res = 'INDÉTERMINÉ';
+    else if ([t1, t2].some(function (t) { return t - n >= 0.35 && t - n >= 0.25 * n; })) res = 'POSITIF';
+    else if (m - n < 0.5) res = 'INDÉTERMINÉ';
+    else res = 'NÉGATIF';
+    out.innerHTML = 'Nil ' + iu(n) + ' · TB1 ' + iu(t1) + ' · TB2 ' + iu(t2) + ' · Mitogène ' + iu(m) +
+      ' &nbsp;|&nbsp; TB1-Nil ' + (t1 > 10 ? '> 10' : fr(t1 - n, 2)) + ' · TB2-Nil ' + (t2 > 10 ? '> 10' : fr(t2 - n, 2)) +
+      ' · Mitogène-Nil ' + (m > 10 ? '> 10' : fr(m - n, 2)) + ' &nbsp;→&nbsp; <b>' + res + '</b>';
+    out.className = 'small mt-2 patient-result ' + (res === 'POSITIF' ? 'text-danger' : res === 'NÉGATIF' ? 'text-success' : 'text-warning-emphasis');
+  }
+  function lookup(el) {
+    var code = el.querySelector('.sample').value.trim();
+    ['patient', 'project', 'requester'].forEach(function (k) { el.querySelector('.info-' + k).value = ''; });
+    if (!code) return;
+    fetch('{% url "diagnostic:qft_sample_info" %}?code=' + encodeURIComponent(code)).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.found) { el.querySelector('.info-patient').value = 'Échantillon introuvable'; return; }
+      el.querySelector('.info-patient').value = d.patient + (d.external_id ? ' (' + d.external_id + ')' : '');
+      el.querySelector('.info-project').value = d.project; el.querySelector('.info-requester').value = d.requester;
+    });
+  }
+  function renumber() {
+    box.querySelectorAll('.elisa-patient').forEach(function (el, i) { el.querySelector('.patient-title').textContent = 'Patient ' + (i + 1); });
+  }
+  box.addEventListener('input', function (e) { var el = e.target.closest('.elisa-patient'); if (el && e.target.matches('.od')) patientResult(el); });
+  box.addEventListener('change', function (e) { var el = e.target.closest('.elisa-patient'); if (el && e.target.matches('.sample')) lookup(el); });
+  box.addEventListener('click', function (e) {
+    var btn = e.target.closest('.remove-patient');
+    if (!btn) return;
+    var all = box.querySelectorAll('.elisa-patient');
+    if (all.length > 1) btn.closest('.elisa-patient').remove(); else btn.closest('.elisa-patient').querySelectorAll('input').forEach(function (i) { i.value = ''; });
+    renumber();
+  });
+  document.getElementById('add-patient').addEventListener('click', function () {
+    var el = box.querySelector('.elisa-patient').cloneNode(true);
+    el.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+    box.appendChild(el); renumber(); patientResult(el);
+    el.querySelector('.sample').focus();
+  });
+  form.querySelectorAll('.elisa-std input, .elisa-std select, #manual-curve, #m-slope, #m-int').forEach(function (i) {
+    i.addEventListener('input', computeCurve); i.addEventListener('change', computeCurve);
+  });
+  document.getElementById('load-example').addEventListener('click', function () {
+    // exemple : fiche 26-5483 (QIAGEN) — à remplacer par les valeurs du jour
+    var ex = [['1,005', '4,2', 'PASS'], ['0,287', '8,9', 'PASS'], ['0,079', '', 'PASS'], ['0,007', '', 'PASS']];
+    rows.forEach(function (tr, k) { tr.querySelector('.mean').value = ex[k][0]; tr.querySelector('.cv').value = ex[k][1]; tr.querySelector('.qc').value = ex[k][2]; });
+    form.querySelector('[name=kit_lot]').value = '58108959';
+    var p = box.querySelector('.elisa-patient');
+    [['nil', '0,031'], ['tb1', '0,248'], ['tb2', '0,178'], ['mitogen', 'OVER']].forEach(function (x) { p.querySelector('[data-tube=' + x[0] + ']').value = x[1]; });
+    computeCurve();
+  });
+  box.querySelectorAll('.elisa-patient').forEach(function (el) { if (el.querySelector('.sample').value) lookup(el); });
+  computeCurve();
+})();
+</script>
+{% endblock %}
