@@ -465,22 +465,38 @@ reconnue).
   (non applicable).
 - **QuantiFERON-TB** (interprétation automatique selon l'algorithme Qiagen).
 
-### QuantiFERON-TB : plaques ELISA et fiches de résultats
-Analyses TB → QuantiFERON-TB → **Plaques ELISA et fiches de résultats**.
+### QuantiFERON-TB : runs ELISA et fiches de résultats
+Analyses TB → QuantiFERON-TB → **Runs ELISA et fiches de résultats**.
 
-1. **Nouvelle plaque** : n° de plaque, date, opérateur, n° de lot du kit et DO des 4 standards en double
-   (S1 4,00 · S2 1,00 · S3 0,25 · S4 0 UI/mL). MYCOGEN calcule la courbe standard (régression de ln(DO moyenne) sur
-   ln(concentration) de S1 à S3 : interception, pente, coefficient de corrélation) et le contrôle qualité
-   (S1 ≥ 0,600 et CV ≤ 15 %, S2 CV ≤ 15 %, S3 et S4 à ± 0,040, S4 ≤ 0,150, corrélation ≥ 0,98) : « Test ELISA valide ».
-2. **Saisir les DO brutes** des échantillons sur la fiche de la plaque (une ligne par échantillon : N° échantillon,
+1. **Nouveau run ELISA** (écran « Fiche résultat QuantiFERON®-TB Gold Plus ») :
+   - *Informations sur le test* : date, opérateur, numéro de lot (n° de run facultatif, QFT-aaaa-mm-jj par défaut) ;
+   - *Standards* : pour S1 à S4, DO **moyenne**, **%CV** (vide = « Non applicable ») et **résultat QC** (Réussi / Échec,
+     ou automatique selon la notice). Interception, pente et r sont calculés en direct (régression ln(moyenne) sur
+     ln(conc.) de S1–S3), avec « Test ELISA valide / non valide » ; la pente et l'interception peuvent être **saisies
+     manuellement** ;
+   - *Patients* : un bloc par patient — n° d'échantillon (nom, projet et prescripteur affichés automatiquement) et
+     les 4 DO (Nil, TB1, TB2, Mit) ; le résultat (UI/mL, différences, interprétation) s'affiche dès la saisie ;
+   - **Générer / Imprimer la fiche** enregistre le run et ses résultats puis ouvre les fiches (une page A4 par
+     patient) ; « Enregistrer seulement », « Charger l'exemple », « Nouvelle saisie ».
+2. **Saisir les résultats** sur la fiche du run, en **DO brutes** ou directement en **IU/mL** (Nil, TB1, TB2, Mitogène ;
+   les différences et l'interprétation restent calculées) — une ligne par échantillon (N° échantillon,
    DO Nul, TB1, TB2, Mitogène). Les UI/mL, les différences et l'interprétation QFT-Plus sont calculés ; une DO non
    numérique (OVER, > 4…) vaut 4,000 (note #), une valeur > 10 UI/mL est affichée « > 10 » (note ¶).
-3. **Fiches de résultats** : une fiche par échantillon (bouton sur le résultat ou sur la ligne de la plaque) ou toutes
-   les fiches de la plaque (option : résultats validés seulement), au format « Résultats QuantiFERON®-TB Gold Plus »,
+3. **Fiches de résultats** : une fiche par échantillon (bouton sur le résultat ou sur la ligne du run) ou toutes
+   les fiches du run (option : résultats validés seulement), au format « Résultats QuantiFERON®-TB Gold Plus »,
    imprimables ou en PDF. Le résultat validé porte le nom et la signature du validateur.
 
-Corriger une DO de standard recalcule les résultats non validés de la plaque. La saisie directe des UI/mL (sans
-plaque) reste possible.
+Corriger une DO de standard recalcule les résultats non validés du run saisis en DO. La saisie directe des UI/mL
+reste possible, avec ou sans run.
+
+### Culture MGIT : formulaire et sortie culture
+- **Formulaire** (milieu MGIT) : pas de tubes, de cotation LJ ni de nombre de colonies ; « **Date de sortie culture** » ;
+  **durée d'incubation** (sortie − ensemencement) et **délai de positivité** (pousse détectée − ensemencement)
+  calculés automatiquement.
+- **Sortie culture** (onglet de Culture MGIT, comme la lecture d'étuve LJ) : liste des cultures MGIT en cours avec
+  recherche (n°, patient, identifiant externe), filtres par mois / date d'ensemencement et « ≥42 jours » ; pour
+  chaque culture : résultat (positive avec date de pousse, négative à partir de 42 jours, contaminée) ; date de
+  sortie commune ; bouton « Négatives : toutes ≥ 42 j ».
 
 ### Aperçu des résultats
 La fiche de chaque résultat d'analyse (GeneXpert, NPOC, microscopie, cultures, antibiogramme, QuantiFERON, PCR, LPA)
@@ -770,6 +786,8 @@ L'export JSON de l'ancien LIMS (fiches patients) est importé par :
 | 27/11/2026 | Tableau de bord : « À la une » remplace l'organigramme (publication de Chaud Chaud Chaud!!! mise à la une, contenu modifiable à tout moment, historique) |
 | 27/11/2026 | Bouton Préc. : page parente logique (plus d'historique pouvant mener à un élément supprimé) ; sondages et challenges interactifs dans « À la une » |
 | 28/11/2026 | Retours terrain : identifiant externe laissé vide s'il n'est pas saisi ; GNX-RIF limité à la RIF ; Validation limitée aux analyses avec résultat ; antécédent TB « Inconnu » par défaut, consentement retiré de l'enregistrement ; décontamination NALC-NaOH par défaut ; lecture d'étuve : enregistrement des grandes lectures corrigé, recherche et filtres par mois / date d'ensemencement, boutons « >90 jours » et « semaine | >90 jours », « Ouvrir / Fermer toutes les fiches » |
+| 30/11/2026 | Validation : bouton « Valider la sélection » en haut, filtre sur la date de rendu ; documents qualité : statut « Validé » ; QuantiFERON : « Run ELISA », saisie des résultats en IU/mL ; Culture MGIT : sortie culture, date de sortie, durée d'incubation et délai de positivité calculés |
+| 30/11/2026 | Nouveau run ELISA en une page (modèle « Fiche résultat QuantiFERON®-TB Gold Plus ») : standards en moyenne / %CV / QC, courbe en direct ou saisie manuelle, blocs patients avec résultat immédiat |
 
 ---
 

@@ -30,7 +30,7 @@ class DocumentForm(LimsModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        keep = {"DRAFT", "REVIEW", "ARCHIVED"} | ({"APPROVED"} if self.instance.status == "APPROVED" else set())
+        keep = {"DRAFT", "REVIEW", "VALID", "ARCHIVED"} | ({"APPROVED"} if self.instance.status == "APPROVED" else set())
         self.fields["status"].choices = [c for c in QualityDocument.STATUS if c[0] in keep]
 
 
@@ -39,7 +39,7 @@ def document_context(obj, request):
     return {
         "approver_signature": signature_html(obj.approved_by) if obj.approved_at else "",
         "approver_caption": caption(obj.approved_by) if obj.approved_by else "",
-        "can_approve": request.user.has_perm("quality.approve_qualitydocument") and obj.status in ("DRAFT", "REVIEW"),
+        "can_approve": request.user.has_perm("quality.approve_qualitydocument") and obj.status in QualityDocument.APPROVABLE,
         "my_signature": signature_html(request.user),
         "versions": QualityDocument.objects.filter(reference=obj.reference).exclude(pk=obj.pk).order_by("-version"),
     }
@@ -208,7 +208,7 @@ def document_approve(request, pk):
     doc = get_object_or_404(QualityDocument, pk=pk)
     if request.method != "POST":
         return redirect(doc.get_absolute_url())
-    if doc.status not in ("DRAFT", "REVIEW"):
+    if doc.status not in QualityDocument.APPROVABLE:
         messages.warning(request, "Ce document n'est pas en attente d'approbation.")
     elif not doc.file:
         messages.error(request, "Ajoutez le fichier du document avant de l'approuver.")

@@ -172,8 +172,9 @@ class QualityDocument(LimsModel):
         ("INSTR", "Instruction / affiche"), ("COMM", "Communiqué / note de service"),
         ("REC", "Rapport / enregistrement qualité"), ("EXT", "Document externe (norme, guide)"), ("OTHER", "Autre"),
     ]
-    STATUS = [("DRAFT", "Brouillon"), ("REVIEW", "En vérification"), ("APPROVED", "En vigueur (approuvé)"),
-              ("ARCHIVED", "Archivé / obsolète")]
+    STATUS = [("DRAFT", "Brouillon"), ("REVIEW", "En vérification"), ("VALID", "Validé"),
+              ("APPROVED", "En vigueur (approuvé)"), ("ARCHIVED", "Archivé / obsolète")]
+    APPROVABLE = ("DRAFT", "REVIEW", "VALID")
 
     reference = models.CharField("référence", max_length=40, help_text="Ex. MYC-SOP-012, MYC-MQ-001")
     title = models.CharField("titre", max_length=200)

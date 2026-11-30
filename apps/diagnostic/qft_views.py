@@ -1,4 +1,6 @@
-"""QuantiFERON-TB Gold Plus : plaques ELISA, saisie des DO et générateur de fiches de résultats."""
+"""QuantiFERON-TB Gold Plus : runs ELISA, saisie des DO ou des UI/mL et générateur de fiches de résultats."""
+from decimal import Decimal, InvalidOperation
+
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
@@ -13,6 +15,7 @@ from apps.core.models import Sample
 from apps.core.pdf import render_document
 
 from . import qft
+from .lj import reading_date
 from .models import QFTRun, Quantiferon
 
 RESULT_FIELDS = ["test_date", "performed_by", "comment"]
@@ -21,7 +24,7 @@ IU_FIELDS = ["nil", "tb1", "tb2", "mitogen"]
 
 
 class QuantiferonForm(LimsModelForm):
-    """Deux modes : DO brutes + plaque (UI/mL calculés), ou UI/mL saisis directement."""
+    """Deux modes : DO brutes + run ELISA (UI/mL calculés), ou UI/mL saisis directement."""
 
     class Meta:
         model = Quantiferon
@@ -32,7 +35,7 @@ class QuantiferonForm(LimsModelForm):
         super().__init__(*args, **kwargs)
         for name in IU_FIELDS:
             self.fields[name].required = False
-            self.fields[name].help_text = "Calculé depuis les DO si une plaque est choisie"
+            self.fields[name].help_text = "Calculé depuis les DO si un run ELISA est choisi ; sinon à saisir"
         for name in OD_FIELDS:
             self.fields[name].help_text = "Valeur lue (ex. 0,248) ; texte (OVER, > 4) = 4,000"
 
@@ -41,7 +44,7 @@ class QuantiferonForm(LimsModelForm):
         run, ods = data.get("run"), [data.get(n) for n in OD_FIELDS]
         if any(ods):
             if not run:
-                self.add_error("run", "Choisissez la plaque ELISA pour calculer les UI/mL depuis les DO.")
+                self.add_error("run", "Choisissez le run ELISA pour calculer les UI/mL depuis les DO.")
             elif not all(ods):
                 for n in OD_FIELDS:
                     if not data.get(n):
@@ -49,11 +52,11 @@ class QuantiferonForm(LimsModelForm):
             else:
                 probe = Quantiferon(run=run, **{n: data[n] for n in OD_FIELDS})
                 if not probe.compute_from_ods():
-                    raise forms.ValidationError("Courbe standard de la plaque incalculable : vérifiez les DO des standards.")
+                    raise forms.ValidationError("Courbe standard du run incalculable : vérifiez les DO des standards.")
                 for n in IU_FIELDS:
                     data[n] = getattr(probe, n)
         elif any(data.get(n) is None for n in IU_FIELDS):
-            raise forms.ValidationError("Saisissez les DO brutes avec la plaque, ou les 4 valeurs en UI/mL.")
+            raise forms.ValidationError("Saisissez les DO brutes avec le run ELISA, ou les 4 valeurs en UI/mL.")
         return data
 
 
@@ -73,8 +76,9 @@ def qft_run_context(run, request):
 CRUDS = [
     Crud(
         QFTRun, "qftrun",
-        fields=["run_id", "run_date", "operator", "kit_lot", "s1_od1", "s1_od2", "s2_od1", "s2_od2", "s3_od1",
-                "s3_od2", "s4_od1", "s4_od2", "notes"],
+        fields=["run_id", "run_date", "operator", "kit_lot", 's1_mean', 's1_cv', 's1_qc', 's2_mean', 's2_cv', 's2_qc', 's3_mean', 's3_cv', 's3_qc', 's4_mean', 's4_cv', 's4_qc',
+                "manual_curve", "slope", "intercept", "notes"],
+        create_url="diagnostic:qftrun_new",
         list_display=["run_id", "run_date", "operator", "kit_lot", ("n_results", "Échantillons")],
         search_fields=["run_id", "kit_lot", "results__sample__code"],
         list_filter=["operator"],
@@ -96,7 +100,7 @@ CRUDS = [
         icon="bi-activity",
         extra_context=lambda obj, request: {"doc_links": [
             ("Fiche de résultats QFT", reverse("diagnostic:quantiferon_sheet", args=[obj.pk]), "bi-file-earmark-medical")]},
-        header_links=[("Plaques ELISA et fiches de résultats", "diagnostic:qftrun_list", "bi-grid-3x3-gap")],
+        header_links=[("Runs ELISA et fiches de résultats", "diagnostic:qftrun_list", "bi-grid-3x3-gap")],
     ),
 ]
 
@@ -104,17 +108,20 @@ CRUDS = [
 @login_required
 @permission_required("diagnostic.add_quantiferon", raise_exception=True)
 def run_add_results(request, pk):
-    """Saisie groupée des DO d'une plaque : une ligne par échantillon (N° échantillon + 4 DO)."""
+    """Saisie groupée d'un run ELISA : une ligne par échantillon, avec les 4 DO brutes (UI/mL calculés par la courbe)
+    ou directement les 4 résultats en UI/mL (mode « iu ») ; les différences et l'interprétation sont calculées."""
     run = get_object_or_404(QFTRun, pk=pk)
     if request.method != "POST":
         return redirect(run.get_absolute_url())
     codes = request.POST.getlist("sample")
-    columns = {n: request.POST.getlist(n) for n in OD_FIELDS}
+    iu_mode = request.POST.get("mode") == "iu"
+    fields = IU_FIELDS if iu_mode else OD_FIELDS
+    columns = {n: request.POST.getlist(f"v_{n}") or request.POST.getlist(n) for n in fields}
     created, updated, errors = 0, 0, []
     with transaction.atomic():
         for i, code in enumerate(codes):
             code = code.strip()
-            ods = {n: (columns[n][i] if i < len(columns[n]) else "").strip() for n in OD_FIELDS}
+            ods = {n: (columns[n][i] if i < len(columns[n]) else "").strip() for n in fields}
             if not code and not any(ods.values()):
                 continue
             sample = Sample.objects.filter(code=code).first()
@@ -122,8 +129,14 @@ def run_add_results(request, pk):
                 errors.append(f"{code or '(vide)'} : échantillon introuvable")
                 continue
             if not all(ods.values()):
-                errors.append(f"{code} : les 4 DO sont obligatoires")
+                errors.append(f"{code} : les 4 {'résultats (UI/mL)' if iu_mode else 'DO'} sont obligatoires")
                 continue
+            if iu_mode:
+                try:
+                    values = {n: Decimal(v.replace(",", ".").replace(">", "").strip()) for n, v in ods.items()}
+                except InvalidOperation:
+                    errors.append(f"{code} : valeur UI/mL non numérique")
+                    continue
             q = Quantiferon.objects.filter(sample=sample, run=run).first()
             if q and q.is_validated:
                 errors.append(f"{code} : résultat déjà validé, non modifié")
@@ -131,11 +144,19 @@ def run_add_results(request, pk):
             is_new = q is None
             q = q or Quantiferon(sample=sample, run=run, test_date=run.run_date,
                                  performed_by=run.operator or request.user, created_by=request.user)
-            for n, v in ods.items():
-                setattr(q, n, v[:10])
-            if not q.compute_from_ods():
-                errors.append(f"{code} : courbe standard incalculable")
-                continue
+            if iu_mode:   # résultats saisis : pas de DO brutes
+                for n in OD_FIELDS:
+                    setattr(q, n, "")
+                q.od_over = ""
+                for n, v in values.items():
+                    setattr(q, n, v)
+                q.kit_lot = q.kit_lot or run.kit_lot
+            else:
+                for n, v in ods.items():
+                    setattr(q, n, v[:10])
+                if not q.compute_from_ods():
+                    errors.append(f"{code} : courbe standard incalculable")
+                    continue
             q.updated_by = request.user
             q.save()
             log(request.user, "CREATE" if is_new else "UPDATE", q)
@@ -171,7 +192,7 @@ def result_sheet(request, pk):
 @login_required
 @permission_required("diagnostic.view_quantiferon", raise_exception=True)
 def run_sheets(request, pk):
-    """Toutes les fiches de résultats d'une plaque, une page par échantillon."""
+    """Toutes les fiches de résultats d'un run ELISA, une page par échantillon."""
     run = get_object_or_404(QFTRun, pk=pk)
     results = run.results.select_related("sample", "sample__patient", "performed_by", "validated_by") \
         .order_by("sample__code")
@@ -181,3 +202,126 @@ def run_sheets(request, pk):
            "sample": None}
     return render_document(request, "documents/qft_sheet.html", ctx, f"QFT_{run.run_id}.pdf")
 
+
+
+# ---------------------------------------------------------------- nouveau run ELISA (saisie en une page)
+
+def parse_decimal(value):
+    text = (value or "").strip().replace(",", ".")
+    if not text:
+        return None
+    try:
+        return Decimal(text)
+    except InvalidOperation:
+        raise ValueError(value)
+
+
+def next_run_id(day):
+    base = f"QFT-{day:%Y-%m-%d}"
+    if not QFTRun.objects.filter(run_id=base).exists():
+        return base
+    n = 2
+    while QFTRun.objects.filter(run_id=f"{base}-{n}").exists():
+        n += 1
+    return f"{base}-{n}"
+
+
+@login_required
+@permission_required("diagnostic.add_qftrun", raise_exception=True)
+def sample_info(request):
+    """Patient, projet et prescripteur d'un échantillon (remplissage automatique du formulaire de run ELISA)."""
+    from django.http import JsonResponse
+    s = Sample.objects.select_related("patient", "project", "study").filter(code=(request.GET.get("code") or "").strip()).first()
+    if not s:
+        return JsonResponse({"found": False})
+    project = s.study or s.project
+    return JsonResponse({"found": True, "patient": s.patient.full_name if s.patient_id else "",
+                         "external_id": s.patient.code if s.patient_id else "",
+                         "project": str(project) if project else "", "requester": s.requester})
+
+
+@login_required
+@permission_required("diagnostic.add_qftrun", raise_exception=True)
+def run_new(request):
+    """Nouveau run ELISA en une page (modèle « Fiche résultat QuantiFERON®-TB Gold Plus ») : informations du test,
+    standards (moyenne, %CV, QC), courbe calculée ou saisie, puis un bloc par patient (4 DO) ; « Générer / Imprimer »
+    enregistre le run et les résultats, puis ouvre les fiches (une page A4 par patient)."""
+    from django.contrib.auth import get_user_model
+    from django.shortcuts import render
+
+    users = get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
+    errors, post = [], request.POST
+    if request.method == "POST":
+        day = reading_date(post.get("run_date")) or timezone.localdate()
+        values = {}
+        try:
+            for i in range(1, 5):
+                values[f"s{i}_mean"] = parse_decimal(post.get(f"s{i}_mean"))
+                values[f"s{i}_cv"] = parse_decimal(post.get(f"s{i}_cv"))
+                qc = post.get(f"s{i}_qc", "")
+                values[f"s{i}_qc"] = qc if qc in ("PASS", "FAIL") else ""
+            manual = post.get("manual_curve") == "on"
+            slope, intercept = parse_decimal(post.get("slope")), parse_decimal(post.get("intercept"))
+        except ValueError as exc:
+            errors.append(f"Valeur non numérique : « {exc} »")
+            manual, slope, intercept = False, None, None
+        if manual and (slope is None or intercept is None):
+            errors.append("Saisissez la pente et l'interception, ou décochez la saisie manuelle.")
+        if not manual and any(values.get(f"s{i}_mean") is None for i in (1, 2, 3)):
+            errors.append("Saisissez la DO moyenne des standards S1, S2 et S3 (ou la pente et l'interception).")
+        run_id = (post.get("run_id") or "").strip()
+        if run_id and QFTRun.objects.filter(run_id=run_id).exists():
+            errors.append(f"Le run « {run_id} » existe déjà.")
+        rows = []
+        for i, code in enumerate(post.getlist("sample")):
+            code = code.strip()
+            ods = {n: (post.getlist(n)[i] if i < len(post.getlist(n)) else "").strip() for n in OD_FIELDS}
+            if not code and not any(ods.values()):
+                continue
+            sample = Sample.objects.filter(code=code).first()
+            if not sample:
+                errors.append(f"Patient {i + 1} : échantillon « {code or '?'} » introuvable.")
+            elif not all(ods.values()):
+                errors.append(f"Patient {i + 1} ({code}) : saisissez les 4 DO.")
+            else:
+                rows.append((sample, ods))
+        if not rows and not errors:
+            errors.append("Ajoutez au moins un patient (n° d'échantillon et 4 DO).")
+        operator = users.filter(pk=post.get("operator")).first() if (post.get("operator") or "").isdigit() else None
+        if not errors:   # la courbe doit permettre de convertir les DO en UI/mL
+            probe = QFTRun(manual_curve=manual, slope=slope, intercept=intercept, **values)
+            if not probe.curve.slope:
+                errors.append("Courbe standard incalculable : vérifiez les DO moyennes, ou la pente et l'interception.")
+        if not errors:
+            with transaction.atomic():
+                run = QFTRun.objects.create(
+                    run_id=run_id or next_run_id(day), run_date=day, operator=operator or request.user,
+                    kit_lot=(post.get("kit_lot") or "").strip()[:30], notes=(post.get("notes") or "")[:2000],
+                    manual_curve=manual, slope=slope if manual else None, intercept=intercept if manual else None,
+                    created_by=request.user, updated_by=request.user, **values)
+                log(request.user, "CREATE", run)
+                if not run.curve.valid:
+                    messages.warning(request, "Test ELISA non valide : les fiches l'indiqueront.")
+                for sample, ods in rows:
+                    q = Quantiferon(sample=sample, run=run, test_date=day, performed_by=run.operator,
+                                    created_by=request.user, updated_by=request.user,
+                                    **{n: v[:10] for n, v in ods.items()})
+                    q.save()   # UI/mL calculés depuis les DO et la courbe du run
+                    log(request.user, "CREATE", q)
+            messages.success(request, f"{run} enregistré : {len(rows)} résultat(s).")
+            if post.get("action") == "save":
+                return redirect(run.get_absolute_url())
+            return redirect(reverse("diagnostic:qftrun_sheets", args=[run.pk]))
+
+    patients = []
+    if request.method == "POST":   # on réaffiche la saisie après une erreur
+        for i, code in enumerate(post.getlist("sample")):
+            patients.append({"sample": code, **{n: (post.getlist(n)[i] if i < len(post.getlist(n)) else "")
+                                                for n in OD_FIELDS}})
+    return render(request, "diagnostic/qft_run_new.html", {
+        "errors": errors, "post": post, "users": users, "patients": patients or [{}],
+        "today": timezone.localdate(), "qc_choices": QFTRun.QC_RESULTS,
+        "standards": [(i, name, conc, post.get(f"s{i}_mean", ""), post.get(f"s{i}_cv", ""), post.get(f"s{i}_qc", ""))
+                      for i, (name, conc) in enumerate(qft.STANDARDS, start=1)],
+        "crud": next(c for c in CRUDS if c.prefix == "qftrun"),
+    })

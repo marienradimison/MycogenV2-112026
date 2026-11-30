@@ -1,0 +1,31 @@
+{% extends "generic/form.html" %}
+{% block extra_js %}
+<script>
+/* Culture LJ / MGIT : champs propres au milieu ; durée d'incubation et délai de positivité calculés en direct */
+(function () {
+  var medium = document.getElementById('id_medium');
+  if (!medium) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var LJ_ONLY = ['tube_count', 'lj_grade', 'colony_count'];
+  function days(a, b) {
+    if (!a || !b) return '';
+    var d = Math.round((new Date(b) - new Date(a)) / 86400000);
+    return d >= 0 ? d : '';
+  }
+  function update() {
+    var mgit = medium.value === 'MGIT';
+    LJ_ONLY.forEach(function (n) { var el = document.querySelector('.field-' + n); if (el) el.hidden = mgit; });
+    var label = document.querySelector('label[for=id_result_date]');
+    if (label) label.firstChild.nodeValue = (mgit ? 'Date de sortie culture' : 'Date du résultat') + ' ';
+    var start = $('id_inoculated_on').value, exit = $('id_result_date').value, growth = $('id_growth_on').value;
+    $('id_incubation_display').value = days(start, exit);
+    var positive = $('id_result').value === 'POSITIVE';
+    $('id_ttp_display').value = positive ? days(start, mgit ? (growth || exit) : exit) : '';
+  }
+  ['id_medium', 'id_inoculated_on', 'id_result_date', 'id_growth_on', 'id_result'].forEach(function (id) {
+    var el = $(id); if (el) { el.addEventListener('change', update); el.addEventListener('input', update); }
+  });
+  update();
+})();
+</script>
+{% endblock %}

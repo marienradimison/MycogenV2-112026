@@ -71,7 +71,7 @@ class QuantiferonGeneratorTests(TestCase):
         self.assertEqual(Quantiferon.objects.get(run__isnull=True).interpretation, "NEG")
         r = self.client.post(reverse("diagnostic:quantiferon_create"), {
             "sample": self.sample.pk, "od_nil": "0.03", "test_date": "2026-11-04"})
-        self.assertContains(r, "Choisissez la plaque ELISA")
+        self.assertContains(r, "Choisissez le run ELISA")
 
 
 class ResultViewTests(TestCase):

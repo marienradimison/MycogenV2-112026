@@ -174,6 +174,7 @@ class Culture(TestResult):
 
     LJ_TUBES = 2  # valeur par défaut du nombre de tubes
     NEGATIVE_AFTER_DAYS = 90
+    MGIT_NEGATIVE_AFTER_DAYS = 42   # MGIT 960 : négative après 42 jours sans pousse
     GROWTH_MIN_DAYS = 21
 
     class Meta(TestResult.Meta):
@@ -236,10 +237,21 @@ class Culture(TestResult):
         return f"Culture {self.medium} — {self.sample.code}"
 
     def compute_ttp(self):
-        """Délai de positivité (jours) = date du résultat − date d'ensemencement, pour une culture positive."""
-        if self.result == "POSITIVE" and self.result_date and self.inoculated_on:
-            days = (self.result_date - self.inoculated_on).days
-            return Decimal(days) if days >= 0 else None
+        """Délai de positivité (jours), pour une culture positive :
+        MGIT : date de pousse détectée − date d'ensemencement ; LJ : date du résultat − date d'ensemencement."""
+        if self.result != "POSITIVE" or not self.inoculated_on:
+            return None
+        end = self.growth_on if self.medium == "MGIT" and self.growth_on else self.result_date
+        if not end:
+            return None
+        days = (end - self.inoculated_on).days
+        return Decimal(days) if days >= 0 else None
+
+    @property
+    def incubation_days(self):
+        """Durée d'incubation (jours) = date de sortie − date d'ensemencement."""
+        if self.result_date and self.inoculated_on:
+            return (self.result_date - self.inoculated_on).days
         return None
 
     def clean(self):
@@ -248,11 +260,14 @@ class Culture(TestResult):
             raise ValidationError({"result_date": "Indiquez la date du résultat (sert au calcul du délai de positivité)."})
         if self.result_date and self.inoculated_on and self.result_date < self.inoculated_on:
             raise ValidationError({"result_date": "La date du résultat précède la date d'ensemencement."})
+        if self.growth_on and self.inoculated_on and self.growth_on < self.inoculated_on:
+            raise ValidationError({"growth_on": "La date de pousse précède la date d'ensemencement."})
 
     def save(self, *args, **kwargs):
         from datetime import date
         to_date = lambda v: date.fromisoformat(v) if isinstance(v, str) else v  # noqa: E731
         self.result_date, self.inoculated_on = to_date(self.result_date), to_date(self.inoculated_on)
+        self.growth_on = to_date(self.growth_on)
         self.ttp_days = self.compute_ttp()
         if kwargs.get("update_fields") is not None and "ttp_days" not in kwargs["update_fields"]:
             kwargs["update_fields"] = list(kwargs["update_fields"]) + ["ttp_days"]
@@ -442,40 +457,66 @@ class DST(TestResult):
         return [d for d, _, r, _ in self.drug_results if r == "R"]
 
 class QFTRun(LimsModel):
-    """Plaque ELISA QuantiFERON-TB Gold Plus : DO des standards (en double) → courbe standard et contrôle qualité.
-    Les résultats de la plaque (UI/mL) sont calculés à partir des DO brutes de chaque échantillon."""
+    """Run ELISA QuantiFERON-TB Gold Plus : standards (DO moyenne, %CV, résultat QC — ou DO en double) → courbe
+    standard (ou pente / interception saisies) et validité du test. Les résultats (UI/mL) sont calculés à partir des
+    DO brutes, ou saisis directement."""
 
     url_base = "diagnostic:qftrun"
+    QC_RESULTS = [("", "— (automatique)"), ("PASS", "Réussi"), ("FAIL", "Échec")]
 
-    run_id = models.CharField("n° de plaque", max_length=40, unique=True, help_text="Ex. QFT-2026-11-04")
+    run_id = models.CharField("n° de run", max_length=40, unique=True, help_text="Ex. QFT-2026-11-04")
     run_date = models.DateField("date du test", default=timezone.localdate)
     operator = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="opérateur", on_delete=models.SET_NULL,
                                  null=True, blank=True, related_name="qft_runs")
     kit_lot = models.CharField("n° de lot du kit", max_length=30, blank=True)
-    s1_od1 = models.DecimalField("S1 (4,00 UI/mL) — DO 1", max_digits=5, decimal_places=3)
-    s1_od2 = models.DecimalField("S1 (4,00 UI/mL) — DO 2", max_digits=5, decimal_places=3)
-    s2_od1 = models.DecimalField("S2 (1,00 UI/mL) — DO 1", max_digits=5, decimal_places=3)
-    s2_od2 = models.DecimalField("S2 (1,00 UI/mL) — DO 2", max_digits=5, decimal_places=3)
-    s3_od1 = models.DecimalField("S3 (0,25 UI/mL) — DO 1", max_digits=5, decimal_places=3)
-    s3_od2 = models.DecimalField("S3 (0,25 UI/mL) — DO 2", max_digits=5, decimal_places=3)
-    s4_od1 = models.DecimalField("S4 (0 UI/mL) — DO 1", max_digits=5, decimal_places=3)
-    s4_od2 = models.DecimalField("S4 (0 UI/mL) — DO 2", max_digits=5, decimal_places=3)
+    s1_mean = models.DecimalField("S1 (4,00 UI/mL) — DO moyenne", max_digits=5, decimal_places=3, null=True, blank=True)
+    s1_cv = models.DecimalField("S1 — %CV", max_digits=5, decimal_places=1, null=True, blank=True,
+                                 help_text="Vide : « Non applicable »")
+    s1_qc = models.CharField("S1 — résultat QC", max_length=4, choices=QC_RESULTS, blank=True)
+    s1_od1 = models.DecimalField("S1 — DO 1", max_digits=5, decimal_places=3, null=True, blank=True)
+    s1_od2 = models.DecimalField("S1 — DO 2", max_digits=5, decimal_places=3, null=True, blank=True)
+    s2_mean = models.DecimalField("S2 (1,00 UI/mL) — DO moyenne", max_digits=5, decimal_places=3, null=True, blank=True)
+    s2_cv = models.DecimalField("S2 — %CV", max_digits=5, decimal_places=1, null=True, blank=True,
+                                 help_text="Vide : « Non applicable »")
+    s2_qc = models.CharField("S2 — résultat QC", max_length=4, choices=QC_RESULTS, blank=True)
+    s2_od1 = models.DecimalField("S2 — DO 1", max_digits=5, decimal_places=3, null=True, blank=True)
+    s2_od2 = models.DecimalField("S2 — DO 2", max_digits=5, decimal_places=3, null=True, blank=True)
+    s3_mean = models.DecimalField("S3 (0,25 UI/mL) — DO moyenne", max_digits=5, decimal_places=3, null=True, blank=True)
+    s3_cv = models.DecimalField("S3 — %CV", max_digits=5, decimal_places=1, null=True, blank=True,
+                                 help_text="Vide : « Non applicable »")
+    s3_qc = models.CharField("S3 — résultat QC", max_length=4, choices=QC_RESULTS, blank=True)
+    s3_od1 = models.DecimalField("S3 — DO 1", max_digits=5, decimal_places=3, null=True, blank=True)
+    s3_od2 = models.DecimalField("S3 — DO 2", max_digits=5, decimal_places=3, null=True, blank=True)
+    s4_mean = models.DecimalField("S4 (0 UI/mL) — DO moyenne", max_digits=5, decimal_places=3, null=True, blank=True)
+    s4_cv = models.DecimalField("S4 — %CV", max_digits=5, decimal_places=1, null=True, blank=True,
+                                 help_text="Vide : « Non applicable »")
+    s4_qc = models.CharField("S4 — résultat QC", max_length=4, choices=QC_RESULTS, blank=True)
+    s4_od1 = models.DecimalField("S4 — DO 1", max_digits=5, decimal_places=3, null=True, blank=True)
+    s4_od2 = models.DecimalField("S4 — DO 2", max_digits=5, decimal_places=3, null=True, blank=True)
+    manual_curve = models.BooleanField("pente et interception saisies manuellement", default=False)
+    slope = models.DecimalField("pente", max_digits=8, decimal_places=4, null=True, blank=True)
+    intercept = models.DecimalField("interception", max_digits=8, decimal_places=4, null=True, blank=True)
     notes = models.TextField("remarques", blank=True)
 
     class Meta:
-        verbose_name = "plaque QuantiFERON (ELISA)"
-        verbose_name_plural = "plaques QuantiFERON (ELISA)"
+        verbose_name = "run ELISA"
+        verbose_name_plural = "runs ELISA"
         ordering = ["-run_date", "-id"]
 
     def __str__(self):
-        return f"Plaque {self.run_id}"
+        return f"Run ELISA {self.run_id}"
 
     @property
     def curve(self):
         from .qft import Curve
         if not hasattr(self, "_curve"):
-            self._curve = Curve({f"S{i}": (getattr(self, f"s{i}_od1"), getattr(self, f"s{i}_od2"))
-                                 for i in range(1, 5)})
+            g = lambda name: getattr(self, name)  # noqa: E731
+            self._curve = Curve(
+                {f"S{i}": (g(f"s{i}_od1"), g(f"s{i}_od2")) for i in range(1, 5)},
+                means={f"S{i}": g(f"s{i}_mean") for i in range(1, 5)},
+                cvs={f"S{i}": g(f"s{i}_cv") for i in range(1, 5)},
+                qcs={f"S{i}": g(f"s{i}_qc") for i in range(1, 5)},
+                manual=(self.slope, self.intercept) if self.manual_curve else None)
         return self._curve
 
     @property
@@ -488,7 +529,7 @@ class QFTRun(LimsModel):
         self.recompute()
 
     def recompute(self):
-        """Recalcule les UI/mL des résultats non validés de la plaque (après correction d'une DO de standard)."""
+        """Recalcule les UI/mL des résultats non validés du run (après correction d'une DO de standard)."""
         for q in self.results.exclude(result_status="VALIDATED"):
             q.run = self
             q.save()
@@ -496,13 +537,13 @@ class QFTRun(LimsModel):
 
 class Quantiferon(TestResult):
     """QuantiFERON-TB Gold Plus — interprétation automatique selon l'algorithme Qiagen.
-    UI/mL saisis directement, ou calculés depuis les DO brutes et la courbe standard de la plaque."""
+    UI/mL saisis directement, ou calculés depuis les DO brutes et la courbe standard du run ELISA."""
 
     url_base = "diagnostic:quantiferon"
 
     INTERPRETATIONS = [("POS", "Positif"), ("NEG", "Négatif"), ("IND", "Indéterminé")]
     TUBES = [("nil", "Nul"), ("tb1", "TB1"), ("tb2", "TB2"), ("mitogen", "Mitogène")]
-    run = models.ForeignKey(QFTRun, verbose_name="plaque ELISA", on_delete=models.PROTECT, null=True, blank=True,
+    run = models.ForeignKey(QFTRun, verbose_name="run ELISA", on_delete=models.PROTECT, null=True, blank=True,
                             related_name="results")
     od_nil = models.CharField("DO Nul", max_length=10, blank=True)
     od_tb1 = models.CharField("DO TB1", max_length=10, blank=True)
@@ -542,7 +583,7 @@ class Quantiferon(TestResult):
         return all(getattr(self, f"od_{t}") for t, _ in self.TUBES)
 
     def compute_from_ods(self):
-        """UI/mL depuis les DO brutes et la courbe de la plaque ; renvoie False si impossible."""
+        """UI/mL depuis les DO brutes et la courbe du run ; renvoie False si impossible."""
         from .qft import parse_od
         if not (self.run_id and self.has_ods):
             return False

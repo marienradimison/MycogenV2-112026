@@ -243,7 +243,11 @@ class Crud:
                 ctx["date_filters"] = crud.date_filter_fields(self.request)
                 ctx["hidden_params"] = [(n, self.request.GET[n]) for n in crud.hidden_filters if self.request.GET.get(n)]
                 ctx["hidden_query"] = urlencode(ctx["hidden_params"])
-                ctx["tabs"] = crud.list_tabs() if crud.list_tabs else None
+                ctx["tabs"] = None
+                if crud.list_tabs:   # onglets : fonction sans argument, ou recevant la requête
+                    import inspect
+                    takes_request = bool(inspect.signature(crud.list_tabs).parameters)
+                    ctx["tabs"] = crud.list_tabs(self.request) if takes_request else crud.list_tabs()
                 ctx["filters"] = crud.filters(self.request)
                 params = self.request.GET.copy()
                 params.pop("page", None)
