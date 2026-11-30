@@ -76,7 +76,7 @@ def qft_run_context(run, request):
 CRUDS = [
     Crud(
         QFTRun, "qftrun",
-        fields=["run_id", "run_date", "operator", "kit_lot", 's1_mean', 's1_cv', 's1_qc', 's2_mean', 's2_cv', 's2_qc', 's3_mean', 's3_cv', 's3_qc', 's4_mean', 's4_cv', 's4_qc',
+        fields=["run_id", "run_date", "operator", "kit_lot", "kit_expiry", 's1_mean', 's1_cv', 's1_qc', 's2_mean', 's2_cv', 's2_qc', 's3_mean', 's3_cv', 's3_qc', 's4_mean', 's4_cv', 's4_qc',
                 "manual_curve", "slope", "intercept", "notes"],
         create_url="diagnostic:qftrun_new",
         list_display=["run_id", "run_date", "operator", "kit_lot", ("n_results", "Échantillons")],
@@ -174,8 +174,10 @@ def sheet_context(q):
     for name in OD_FIELDS:
         od, _ = qft.parse_od(getattr(q, name))
         raw.append(f"{od:.3f}".replace(".", ",") if od is not None else "—")
+    patient = q.sample.patient
+    parts = [patient.full_name.upper() if patient else "", q.sample.code, patient.code if patient else ""]
     return {"q": q, "row": qft.sheet_rows(q), "curve": q.run.curve if q.run_id else None, "sample": q.sample,
-            "patient": q.sample.patient, "raw": raw}
+            "patient": patient, "raw": raw, "identifiant": " | ".join(p for p in parts if p)}
 
 
 @login_required
@@ -297,9 +299,12 @@ def run_new(request):
                 run = QFTRun.objects.create(
                     run_id=run_id or next_run_id(day), run_date=day, operator=operator or request.user,
                     kit_lot=(post.get("kit_lot") or "").strip()[:30], notes=(post.get("notes") or "")[:2000],
+                    kit_expiry=reading_date(post.get("kit_expiry")),
                     manual_curve=manual, slope=slope if manual else None, intercept=intercept if manual else None,
                     created_by=request.user, updated_by=request.user, **values)
                 log(request.user, "CREATE", run)
+                if run.kit_expired:
+                    messages.warning(request, f"Attention : kit périmé depuis le {run.kit_expiry:%d/%m/%Y} à la date du test.")
                 if not run.curve.valid:
                     messages.warning(request, "Test ELISA non valide : les fiches l'indiqueront.")
                 for sample, ods in rows:

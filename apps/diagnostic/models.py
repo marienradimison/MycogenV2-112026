@@ -469,6 +469,7 @@ class QFTRun(LimsModel):
     operator = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="opérateur", on_delete=models.SET_NULL,
                                  null=True, blank=True, related_name="qft_runs")
     kit_lot = models.CharField("n° de lot du kit", max_length=30, blank=True)
+    kit_expiry = models.DateField("date d'expiration du kit", null=True, blank=True)
     s1_mean = models.DecimalField("S1 (4,00 UI/mL) — DO moyenne", max_digits=5, decimal_places=3, null=True, blank=True)
     s1_cv = models.DecimalField("S1 — %CV", max_digits=5, decimal_places=1, null=True, blank=True,
                                  help_text="Vide : « Non applicable »")
@@ -522,6 +523,11 @@ class QFTRun(LimsModel):
     @property
     def n_results(self):
         return self.results.count()
+
+    @property
+    def kit_expired(self):
+        """Kit périmé à la date du test."""
+        return bool(self.kit_expiry and self.run_date and self.kit_expiry < self.run_date)
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)

@@ -21,8 +21,11 @@
         <input class="form-control" type="date" name="run_date" value="{% if post.run_date %}{{ post.run_date }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}" required></div>
       <div class="col-md-6"><label class="form-label">Opérateur</label>
         <select class="form-select" name="operator">{% for u in users %}<option value="{{ u.pk }}" {% if post.operator %}{% if post.operator == u.pk|stringformat:"s" %}selected{% endif %}{% elif u.pk == request.user.pk %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></div>
-      <div class="col-md-6"><label class="form-label">Numéro de lot</label>
+      <div class="col-md-3"><label class="form-label">Numéro de lot</label>
         <input class="form-control" name="kit_lot" value="{{ post.kit_lot }}" maxlength="30"></div>
+      <div class="col-md-3"><label class="form-label">Date d'expiration du kit</label>
+        <input class="form-control" type="date" name="kit_expiry" id="kit-expiry" value="{{ post.kit_expiry }}">
+        <div class="form-text text-danger" id="kit-expired" hidden>Kit périmé à la date du test</div></div>
       <div class="col-md-6"><label class="form-label">N° de run <span class="text-muted small">(facultatif : QFT-aaaa-mm-jj par défaut)</span></label>
         <input class="form-control" name="run_id" value="{{ post.run_id }}" maxlength="40"></div>
     </div>
@@ -201,6 +204,11 @@
     computeCurve();
   });
   box.querySelectorAll('.elisa-patient').forEach(function (el) { if (el.querySelector('.sample').value) lookup(el); });
+  // kit périmé à la date du test : avertissement (la date d'expiration ne figure pas sur la fiche)
+  var runDate = form.querySelector('[name=run_date]'), expiry = document.getElementById('kit-expiry');
+  function checkExpiry() { document.getElementById('kit-expired').hidden = !(expiry.value && runDate.value && expiry.value < runDate.value); }
+  [runDate, expiry].forEach(function (el) { el.addEventListener('change', checkExpiry); });
+  checkExpiry();
   computeCurve();
 })();
 </script>

@@ -37,6 +37,7 @@
           <dt class="col-5">Date du test</dt><dd class="col-7">{{ object.run_date|date:"d/m/Y" }}</dd>
           <dt class="col-5">Opérateur</dt><dd class="col-7">{{ object.operator.get_full_name|default:object.operator|default:"—" }}</dd>
           <dt class="col-5">N° de lot du kit</dt><dd class="col-7">{{ object.kit_lot|default:"—" }}</dd>
+          <dt class="col-5">Expiration du kit</dt><dd class="col-7{% if object.kit_expired %} text-danger fw-semibold{% endif %}">{{ object.kit_expiry|date:"d/m/Y"|default:"—" }}{% if object.kit_expired %} — périmé à la date du test{% endif %}</dd>
           <dt class="col-5">Échantillons</dt><dd class="col-7">{{ results|length }}</dd>
           {% if object.notes %}<dt class="col-5">Remarques</dt><dd class="col-7">{{ object.notes|linebreaksbr }}</dd>{% endif %}
         </dl>
