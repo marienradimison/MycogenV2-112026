@@ -2,49 +2,55 @@
 {% block title %}Résultats QuantiFERON®-TB Gold Plus{% if sheets|length == 1 %} — {{ sheets.0.sample.code }}{% endif %}{% endblock %}
 {% block sheet %}
 <style>
+  /* Fiche QFT : marges de page et espacements resserrés pour tenir sur une page A4 (contenu inchangé) */
+  @page { size: A4; margin: 6mm 8mm 6mm; }
   .qft { font-family: Cambria, Georgia, "Times New Roman", serif; font-size: 9.3pt; color: #111; }
   .qft + .qft { break-before: page; page-break-before: always; }
-  .qft-head { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 8mm; }
-  .qft-head h1 { font-size: 17pt; margin: 0 0 3mm; text-align: center; }
-  .qft-head img { height: 17mm; }
+  .qft-head { display: grid; grid-template-columns: 34mm 1fr 34mm; align-items: center; gap: 4mm; }
+  .qft-head h1 { font-size: 17pt; margin: 0; text-align: center; }
+  .qft-head img { width: 34mm; height: 22mm; object-fit: contain; }
+  .qft-head .logo-left { justify-self: start; }
+  .qft-head .logo-right { justify-self: end; }
+  .qft-meta { margin-top: 1.5mm; }
   .qft-meta { display: grid; grid-template-columns: 30mm 1fr; row-gap: .6mm; margin-left: 12mm; font-size: 10.5pt; }
   .qft-meta dt { font-weight: 700; } .qft-meta dd { margin: 0; }
   .qft-valid { margin: 5mm 0 2mm; }
-  .qft-box { border: 1.5px solid #555; padding: 2mm 3mm 1mm; margin-bottom: 3mm; }
-  .qft-box h2 { font-size: 12pt; margin: 0 0 1mm; }
+  .qft-box { border: 1.5px solid #555; padding: 1.2mm 3mm .8mm; margin-bottom: 1.5mm; }
+  .qft-box h2 { font-size: 12pt; margin: 0 0 .5mm; }
   .qft table { border-collapse: collapse; width: 100%; }
-  .qft-res th, .qft-res td { padding: .6mm 1.5mm; text-align: right; font-weight: 400; }
+  .qft-res th, .qft-res td { padding: .4mm 1.5mm; text-align: right; font-weight: 400; }
   .qft-res th:first-child, .qft-res td:first-child { text-align: left; }
   .qft-res thead th { border-bottom: 1px solid #555; vertical-align: bottom; }
-  .qft-notes { font-size: 8.4pt; margin-top: 1mm; }
-  .qft-std { width: 120mm !important; margin: 3mm 0 1mm 4mm; }
-  .qft-std th, .qft-std td { text-align: left; padding: .3mm 1.5mm; font-weight: 400; }
+  .qft-notes { font-size: 8.4pt; margin-top: .5mm; }
+  .qft-std { width: 120mm !important; margin: 1mm 0 .5mm 4mm; }
+  .qft-std th, .qft-std td { text-align: left; padding: .1mm 1.5mm; font-weight: 400; }
   .qft-raw { width: 60mm !important; } .qft-raw th, .qft-raw td { text-align: left; font-weight: 400; padding: 0 1.5mm 0 0; }
-  .qft h3 { font-size: 11pt; margin: 4mm 0 1mm; }
-  .qft-sep { border-top: 1.5px dashed #444; margin: 4mm 0 2mm; }
-  .qft-interp { border: 1.5px solid #333; margin: 3mm 0; font-size: 8.8pt; }
-  .qft-interp th, .qft-interp td { border: 1px solid #777; padding: 1mm 1.5mm; vertical-align: middle; font-weight: 400; }
+  .qft h3 { font-size: 11pt; margin: 1.5mm 0 .3mm; }
+  .qft-sep { border-top: 1.5px dashed #444; margin: 2mm 0 1mm; }
+  .qft-interp { border: 1.5px solid #333; margin: 1.5mm 0; font-size: 8.8pt; }
+  .qft-interp th, .qft-interp td { border: 1px solid #777; padding: .6mm 1.5mm; vertical-align: middle; font-weight: 400; }
   .qft-interp thead th { font-weight: 700; text-align: left; }
-  .qft-small { font-size: 8.3pt; text-align: justify; margin: 1.2mm 0; }
-  .qft-validrow { display: flex; justify-content: space-between; align-items: flex-end; margin: 3mm 0 2mm; }
+  .qft-small { font-size: 8.3pt; text-align: justify; margin: .7mm 0; }
+  .qft-validrow { display: flex; justify-content: space-between; align-items: flex-end; margin: 1mm 0 1mm; }
   .qft-validrow .qft-valid { margin: 0; }
   .qft-sign { font-size: 8.6pt; text-align: center; }
-  .qft-sign .box { border: 1px solid #999; padding: 1mm 3mm; min-width: 55mm; }
+  .qft-sign .box { border: 1px solid #999; padding: .5mm 3mm; min-width: 55mm; }
   .qft-sign img { display: block; margin: .5mm auto 0; max-height: 12mm; max-width: 45mm; }
 </style>
 {% for s in sheets %}{% with q=s.q row=s.row curve=s.curve patient=s.patient %}
 <div class="sheet qft">
   <div class="qft-head">
-    <div>
-      <h1>Résultats QuantiFERONS®-TB Gold Plus</h1>
+    <img class="logo-left" src="{{ ASSET }}img/Logo_ipm.png" alt="Institut Pasteur de Madagascar">
+    <h1>Résultats QuantiFERONS®-TB Gold Plus</h1>
+    <img class="logo-right" src="{{ ASSET }}img/MycobacteriaUnit.png" alt="Unité des Mycobactéries">
+  </div>
+  <div>
       <dl class="qft-meta">
         <dt>Date :</dt><dd>{{ q.test_date|date:"l d F Y"|title }} &nbsp; <b>Opérateur</b> : {{ q.performed_by.first_name|default:q.performed_by.username|default:"—" }}</dd>
         <dt>Prescripteur :</dt><dd>{{ s.sample.requester|upper|default:"—" }}</dd>
-        <dt>Identifiant :</dt><dd>{{ patient.full_name|upper|default:"" }} {{ patient.code|default:"" }}</dd>
+        <dt>Identifiant :</dt><dd>{{ s.identifiant }}</dd>
         <dt>Numéro de lot :</dt><dd>{{ q.kit_lot|default:q.run.kit_lot|default:"—" }}</dd>
       </dl>
-    </div>
-    <img src="{{ ASSET }}img/Logo_ipm.png" alt="Institut Pasteur de Madagascar">
   </div>
 
   <div class="qft-validrow">

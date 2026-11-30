@@ -149,3 +149,14 @@ class ElisaRunFormTests(TestCase):
         self.assertRedirects(r, run.get_absolute_url(), fetch_redirect_response=False)
         self.assertFalse(run.curve.valid)                             # un standard en échec
         self.assertEqual(run.results.get().tb1, D("0.86"))            # courbe saisie manuellement
+
+    def test_kit_expiry_kept_off_the_sheet(self):
+        self.client.post(reverse("diagnostic:qftrun_new"), self.data(kit_expiry="2026-10-31"), follow=True)
+        run = QFTRun.objects.get()
+        self.assertTrue(run.kit_expired)                                   # périmé à la date du test (04/11)
+        self.assertContains(self.client.get(run.get_absolute_url()), "périmé à la date du test")
+        sheet = self.client.get(reverse("diagnostic:qftrun_sheets", args=[run.pk])).content.decode()
+        self.assertNotIn("31/10/2026", sheet)
+        self.assertNotIn("expiration", sheet.lower())
+        self.assertIn("RANAIVOSON FRANCOIS | 26-5483 | P-TASA-008", sheet)
+        self.assertLess(sheet.index("Logo_ipm.png"), sheet.index("MycobacteriaUnit.png"))   # IPM à gauche

@@ -40,6 +40,25 @@ des inventaires pour les rôles SL et MB).
 
 ---
 
+## 2026-12-01 — Fiche QuantiFERON : identifiant et logos ; expiration du kit
+
+Migration : `diagnostic.0017_kit_expiry`.
+
+### Modifié
+
+- **Fiche « Résultats QuantiFERON®-TB Gold Plus »** : identifiant présenté « Nom et prénoms | N° échantillon |
+  Identifiant externe » ; logo de l'Institut Pasteur de Madagascar à gauche (agrandi), logo de l'Unité des
+  Mycobactéries à droite (`static/img/MycobacteriaUnit.png`).
+- Fiche QuantiFERON : marges de page et espacements resserrés (contenu inchangé) pour tenir sur une page A4 en
+  PDF, y compris un résultat validé avec signature, notes # et ¶ et un nom long.
+
+### Ajouté
+
+- **Run ELISA** : date d'expiration du kit (saisie, fiche du run, alerte si le kit est périmé à la date du test) ;
+  elle n'apparaît pas sur la fiche de résultats.
+
+---
+
 ## 2026-11-30 — Validation, documents qualité, run ELISA, culture MGIT
 
 Migrations : `diagnostic.0015_run_elisa_mgit` (recalcule le délai de positivité des MGIT positives d'après la date de
