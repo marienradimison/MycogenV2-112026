@@ -47,7 +47,7 @@ class QuantiferonGeneratorTests(TestCase):
         self.assertContains(r, "99-9999 : échantillon introuvable")
         q = Quantiferon.objects.get(sample=self.sample, run=self.plate)
         sheet = self.client.get(reverse("diagnostic:quantiferon_sheet", args=[q.pk])).content.decode()
-        for text in ("Résultats QuantiFERONS", "Test ELISA valide", "RANAIVOSON FRANCOIS | 26-5483 | P-TASA-008", "MycobacteriaUnit.png", "0,86",
+        for text in ("Résultats QuantiFERONS", "Test ELISA valide", "RANAIVOSON FRANCOIS | 26-5483 | P-TASA-008", "0,86",
                      "&gt; 10#", "&gt; 10¶", "POSITIF", "Réussi", "4,000", "La valeur OD saisie est non numérique"):
             self.assertIn(text, sheet)
         self.assertEqual(self.client.get(reverse("diagnostic:qftrun_sheets", args=[self.plate.pk])).status_code, 200)

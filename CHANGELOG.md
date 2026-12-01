@@ -40,6 +40,14 @@ des inventaires pour les rôles SL et MB).
 
 ---
 
+## 2026-12-01 — Fiche QuantiFERON : logo de l'Unité des Mycobactéries désactivé
+
+- Logo de l'Unité des Mycobactéries retiré de la fiche de résultats en attente de validation hiérarchique (la place à
+  droite reste réservée ; l'image reste dans `static/img/MycobacteriaUnit.png` ; ligne à réactiver indiquée en
+  commentaire dans `templates/documents/qft_sheet.html`).
+
+---
+
 ## 2026-12-01 — Fiche QuantiFERON : identifiant et logos ; expiration du kit
 
 Migration : `diagnostic.0017_kit_expiry`.
