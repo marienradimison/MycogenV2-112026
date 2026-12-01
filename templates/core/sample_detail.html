@@ -61,7 +61,7 @@
           <dt class="col-sm-4">Provenance / CDT</dt><dd class="col-sm-8">{% cell object "facility" %}</dd>
           <dt class="col-sm-4">Prescripteur</dt><dd class="col-sm-8">{{ object.requester|default:"—" }}{% if object.requester_contact %} · <span class="small">{{ object.requester_contact }}</span>{% endif %}</dd>
           {% if object.project %}
-          <dt class="col-sm-4">Projet / étude / cas</dt><dd class="col-sm-8">{% cell object "project" %}{% if object.study %} · {{ object.study.code }}{% endif %}{% if object.case_display %} · {{ object.case_display }}{% endif %}</dd>
+          <dt class="col-sm-4">Projet / étude / cas</dt><dd class="col-sm-8">{% cell object "project" %}{% if object.studies_display %} · {{ object.studies_display }}{% endif %}{% if object.case_display %} · {{ object.case_display }}{% endif %}</dd>
           {% endif %}
           <dt class="col-sm-4">Enregistré</dt><dd class="col-sm-8 small text-muted">{{ object.created_at|date:"d/m/Y H:i" }}{% if object.created_by %} · {{ object.created_by }}{% endif %}</dd>
         </dl>

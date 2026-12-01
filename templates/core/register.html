@@ -71,11 +71,16 @@
           <div class="card-header"><i class="bi bi-journal-bookmark me-1"></i> Projet de recherche <span class="small text-muted fw-normal">(facultatif)</span></div>
           <div class="card-body"><div class="row g-3">
             <div class="col-md-4">{% with f=form.project %}{% include "core/_wizard_field.html" %}{% endwith %}</div>
-            <div class="col-md-4"><label class="form-label" for="id_study">Étude</label>
-              <select class="form-select no-ts" name="study" id="id_study">
-                <option value="">—</option>
-                {% for s in form.fields.study.queryset %}<option value="{{ s.pk }}" data-project="{{ s.project_id }}" data-mode="{{ s.case_mode }}" data-label="{{ s.case_label }}" data-cases="{% for c in s.cases.all %}{{ c.pk }}{% if not forloop.last %},{% endif %}{% endfor %}" {% if form.study.value|stringformat:'s' == s.pk|stringformat:'s' %}selected{% endif %}>{{ s.code }}{% if s.name %} — {{ s.name }}{% endif %}</option>{% endfor %}
-              </select>{{ form.study.errors }}</div>
+            <div class="col-md-4"><label class="form-label">Études <span class="text-muted small">(une ou plusieurs)</span></label>
+              <div class="study-checks" id="study-checks">
+                {% for s in form.fields.studies.queryset %}<label class="form-check study-check" data-project="{{ s.project_id }}">
+                  <input class="form-check-input" type="checkbox" name="studies" value="{{ s.pk }}" data-mode="{{ s.case_mode }}" data-label="{{ s.case_label }}"
+                         data-cases="{% for c in s.cases.all %}{{ c.pk }}{% if not forloop.last %},{% endif %}{% endfor %}"
+                         {% if s.pk in form.studies.value or s.pk|stringformat:'s' in form.studies.value %}checked{% endif %}>
+                  <span class="form-check-label">{{ s.code }}{% if s.name %} — {{ s.name }}{% endif %}</span></label>{% endfor %}
+                <div class="small text-muted" id="study-none">Choisissez d'abord un projet.</div>
+              </div>
+              <div class="form-text">La première étude cochée détermine la saisie du cas.</div>{{ form.studies.errors }}</div>
             <div class="col-md-4" id="case-col"><label class="form-label" for="id_case" id="case-label">Cas</label>
               <select class="form-select no-ts" name="case" id="id_case">
                 <option value="">—</option>
@@ -229,16 +234,20 @@
   // ---- Études filtrées selon le projet ; cas selon la configuration de l'étude ----
   // (cas spécifiques à l'étude, tous les cas du projet, texte à saisir ou pas de cas)
   function filterByProject() {
-    const project = $('id_project').value, sel = $('id_study');
-    sel.querySelectorAll('option[data-project]').forEach(o => {
-      o.hidden = o.disabled = o.dataset.project !== project;
-      if (o.hidden && o.selected) sel.value = '';
+    const project = $('id_project').value;
+    let shown = 0;
+    document.querySelectorAll('#study-checks .study-check').forEach(l => {
+      const ok = !!project && l.dataset.project === project, box = l.querySelector('input');
+      l.hidden = !ok; box.disabled = !ok;
+      if (!ok) box.checked = false;
+      shown += ok ? 1 : 0;
     });
-    sel.disabled = !project;
+    $('study-none').hidden = shown > 0;
+    $('study-none').textContent = project ? 'Aucune étude pour ce projet.' : "Choisissez d'abord un projet.";
     filterCases();
   }
   function filterCases() {
-    const project = $('id_project').value, study = $('id_study').selectedOptions[0];
+    const project = $('id_project').value, study = document.querySelector('#study-checks input:checked');
     const mode = study && study.dataset.mode ? study.dataset.mode : 'PROJECT';
     const allowed = study && mode === 'LIST' ? study.dataset.cases.split(',').filter(Boolean) : null;
     const sel = $('id_case'), txt = $('id_case_text');
@@ -256,7 +265,7 @@
     $('case-label').htmlFor = mode === 'TEXT' ? 'id_case_text' : 'id_case';
   }
   $('id_project').addEventListener('change', filterByProject);
-  $('id_study').addEventListener('change', filterCases);
+  document.querySelectorAll('#study-checks input').forEach(b => b.addEventListener('change', filterCases));
   filterByProject();
 
   // ---- Récapitulatif ----

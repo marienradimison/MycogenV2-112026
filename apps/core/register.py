@@ -82,7 +82,8 @@ class RegistrationForm(BootstrapFormMixin, forms.Form):
                                         widget=forms.TextInput(attrs={"placeholder": "Téléphone ou e-mail"}))
     # --- Étape 2 : examens
     project = forms.ModelChoiceField(label="Projet", required=False, queryset=None)
-    study = forms.ModelChoiceField(label="Étude", required=False, queryset=None)
+    studies = forms.ModelMultipleChoiceField(label="Études", required=False, queryset=None,
+                                             widget=forms.CheckboxSelectMultiple)
     case = forms.ModelChoiceField(label="Cas", required=False, queryset=None)
     case_text = forms.CharField(label="Cas", max_length=120, required=False)
     analyses = forms.MultipleChoiceField(label="Analyses", required=False, choices=[],
@@ -102,7 +103,7 @@ class RegistrationForm(BootstrapFormMixin, forms.Form):
         if instance and instance.project_id:  # garder un projet clôturé déjà attribué
             projects = Project.objects.filter(pk=instance.project_id) | projects
         self.fields["project"].queryset = projects.distinct()
-        self.fields["study"].queryset = Study.objects.select_related("project").prefetch_related("cases")
+        self.fields["studies"].queryset = Study.objects.select_related("project").prefetch_related("cases").order_by("code")
         self.fields["case"].queryset = ProjectCase.objects.select_related("project")
         self.fields["analyses"].choices = analysis_choices(instance)
 
@@ -126,10 +127,13 @@ class RegistrationForm(BootstrapFormMixin, forms.Form):
     def clean(self):
         data = super().clean()
         project = data.get("project")
-        for name in ("study", "case"):
-            obj = data.get(name)
-            if obj and obj.project_id != getattr(project, "pk", None):
-                self.add_error(name, "N'appartient pas au projet choisi.")
+        studies = list(data.get("studies") or [])
+        if any(s.project_id != getattr(project, "pk", None) for s in studies):
+            self.add_error("studies", "Une des études n'appartient pas au projet choisi.")
+        data["study"] = studies[0] if studies else None   # étude principale : la première cochée
+        case = data.get("case")
+        if case and case.project_id != getattr(project, "pk", None):
+            self.add_error("case", "N'appartient pas au projet choisi.")
         self.check_case(data)
         collected, received = data.get("collected_on"), data.get("received_at")
         if collected and received and collected > timezone.localtime(received).date():
@@ -165,7 +169,7 @@ def initial_from(sample):
         "received_at": timezone.localtime(sample.received_at).replace(second=0, microsecond=0),
         "facility": sample.facility_id, "requester": sample.requester,
         "requester_contact": sample.requester_contact, "aspect": sample.aspect, "host": sample.host, "project": sample.project_id,
-        "study": sample.study_id, "case": sample.case_id, "case_text": sample.case_text, "analyses": sample.requested_analyses,
+        "studies": [s.pk for s in sample.studies_list], "case": sample.case_id, "case_text": sample.case_text, "analyses": sample.requested_analyses,
         "conform": sample.conform, "non_conformity": sample.non_conformity,
         "notes": sample.notes,
     }
@@ -291,6 +295,7 @@ def save_registration(d, user, sample=None):
     if sample is None:
         sample = Sample.objects.create(**values, reason="RES" if d["project"] else "DIAG", created_by=user,
                                        updated_by=user, status="RECEIVED" if d["conform"] else "REJECTED")
+        sample.studies.set(d["studies"])
         log(user, "CREATE", sample)
     else:
         changes = {k: str(v) for k, v in values.items() if getattr(sample, k) != v}
@@ -298,6 +303,10 @@ def save_registration(d, user, sample=None):
             setattr(sample, k, v)
         sample.updated_by = user
         sample.save()
+        old_studies = {s.pk for s in sample.studies.all()}
+        if old_studies != {s.pk for s in d["studies"]}:
+            changes["études"] = ", ".join(s.code for s in d["studies"]) or "—"
+        sample.studies.set(d["studies"])
         log(user, "UPDATE", sample, changes)
     refresh_status(sample)   # statut automatique (analyses demandées / résultats / validation)
     return sample

@@ -17,6 +17,7 @@ from django.db.models import ProtectedError, Q
 from django.forms import modelform_factory
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.urls import path, reverse
 from django.utils.dateparse import parse_date
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -276,6 +277,8 @@ class Crud:
                 ctx["related"] = related_tables(obj, self.request.user)
                 ctx["can_validate"] = (getattr(obj, "validatable", False) and not obj.is_validated
                                        and obj.has_result and self.request.user.has_perm("core.validate_results"))
+                ctx["can_unvalidate"] = (getattr(obj, "validatable", False) and obj.result_status == "VALIDATED"
+                                         and self.request.user.has_perm("core.validate_results"))
                 if crud.extra_context:
                     ctx.update(crud.extra_context(obj, self.request))
                 if crud.parent and "back_url" not in ctx:
@@ -358,6 +361,28 @@ class Crud:
                 messages.success(self.request, "Supprimé.")
                 return resp
 
+        class Unvalidate(LoginRequiredMixin, PermissionRequiredMixin, View):
+            """Annulation d'une validation (motif obligatoire, tracé dans le journal d'activité)."""
+            permission_required = "core.validate_results"
+
+            def post(self, request, pk):
+                obj = get_object_or_404(crud.model, pk=pk)
+                back = safe_next(request, request.POST.get("next"), obj.get_absolute_url())
+                reason = request.POST.get("reason", "").strip()[:2000]
+                if obj.result_status != "VALIDATED":
+                    messages.warning(request, f"« {obj} » n'est pas validé.")
+                    return HttpResponseRedirect(back)
+                if not reason:
+                    messages.error(request, "Indiquez le motif de l'annulation de la validation.")
+                    return HttpResponseRedirect(back)
+                before = {"motif": reason, "validé par": str(obj.validated_by or "—"),
+                          "validé le": timezone.localtime(obj.validated_at).strftime("%d/%m/%Y %H:%M") if obj.validated_at else "—",
+                          "commentaire du validateur": obj.validation_comment or "—"}
+                obj.unvalidate(request.user)
+                log(request.user, "UNVALIDATE", obj, before)
+                messages.success(request, f"Validation de « {obj} » annulée : le résultat est de nouveau « Saisi ».")
+                return HttpResponseRedirect(back)
+
         class Validate(LoginRequiredMixin, PermissionRequiredMixin, View):
             permission_required = "core.validate_results"
 
@@ -388,6 +413,7 @@ class Crud:
         urls = [u for u in urls if u.name.removeprefix(f"{p}_") not in self.exclude_urls]
         if getattr(self.model, "validatable", False):
             urls.append(path(f"{p}/<int:pk>/valider/", Validate.as_view(), name=f"{p}_validate"))
+            urls.append(path(f"{p}/<int:pk>/devalider/", Unvalidate.as_view(), name=f"{p}_unvalidate"))
         return urls
 
 

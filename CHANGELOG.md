@@ -40,6 +40,22 @@ des inventaires pour les rôles SL et MB).
 
 ---
 
+## 2026-12-01 — Annulation de validation ; plusieurs études par échantillon
+
+Migration : `core.0029_validation_annulable_etudes` (l'étude actuelle de chaque échantillon devient sa première étude).
+
+### Ajouté
+
+- **Annuler une validation** : bouton « Annuler la validation » sur la fiche d'un résultat validé (rôles SL, MB, CDS),
+  motif obligatoire. Le résultat redevient « Saisi » (validateur, date et commentaire effacés), sort du compte rendu
+  jusqu'à sa revalidation ; le statut de l'échantillon est recalculé ; l'annulation, le motif et l'ancienne
+  validation sont tracés dans le journal d'activité (action « Annulation de validation »).
+- **Plusieurs études par échantillon** : cases à cocher à l'enregistrement (études du projet choisi). La première
+  cochée est l'étude principale (elle détermine la saisie du cas). Liste des échantillons, fiche, export CSV,
+  compte rendu, retraitement LJ et run ELISA affichent toutes les études (« A + B »).
+
+---
+
 ## 2026-12-01 — Fiche QuantiFERON : logo de l'Unité des Mycobactéries désactivé
 
 - Logo de l'Unité des Mycobactéries retiré de la fiche de résultats en attente de validation hiérarchique (la place à

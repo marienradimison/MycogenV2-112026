@@ -633,3 +633,8 @@ dl.details dd { margin-bottom: .55rem; }
 .elisa-box legend { float: none; width: auto; font-size: 1.05rem; font-weight: 700; padding: 0 .4rem; margin-bottom: .3rem; }
 .elisa-std th { font-weight: 600; color: var(--myc-muted); }
 .elisa-patient { border: 1px dashed var(--myc-border); border-radius: .5rem; padding: .7rem .9rem; margin-bottom: .8rem; }
+
+/* Enregistrement : études à cocher */
+.study-checks { border: 1px solid var(--myc-border); border-radius: .45rem; padding: .35rem .6rem; max-height: 9.5rem; overflow-y: auto; }
+.study-checks .study-check { display: flex; gap: .45rem; align-items: center; margin: .15rem 0; cursor: pointer; }
+.study-checks .study-check[hidden] { display: none; }

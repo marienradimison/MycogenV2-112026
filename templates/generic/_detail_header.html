@@ -15,6 +15,9 @@
     {% if can_validate %}
       <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#validateModal"><i class="bi bi-patch-check"></i> Valider</button>
     {% endif %}
+    {% if can_unvalidate %}
+      <button class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#unvalidateModal"><i class="bi bi-arrow-counterclockwise"></i> Annuler la validation</button>
+    {% endif %}
     {% crud_perm user crud "change" as can_change %}
     {% if can_change %}<a class="btn btn-sm btn-outline-primary" href="{% crud_url crud 'update' object.pk %}"><i class="bi bi-pencil"></i> Modifier</a>{% endif %}
     {% crud_perm user crud "delete" as can_delete %}
@@ -35,6 +38,24 @@
     </div>
     <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Annuler</button>
       <button class="btn btn-success"><i class="bi bi-patch-check"></i> Valider</button></div>
+  </form></div>
+</div>
+{% endif %}
+{% if can_unvalidate %}
+<div class="modal fade" id="unvalidateModal" tabindex="-1" aria-label="Annuler la validation">
+  <div class="modal-dialog"><form class="modal-content" method="post" action="{% crud_url crud 'unvalidate' object.pk %}">{% csrf_token %}
+    <div class="modal-header"><h5 class="modal-title"><i class="bi bi-arrow-counterclockwise text-warning"></i> Annuler la validation</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button></div>
+    <div class="modal-body">
+      <p class="mb-2">{{ object }} — validé{% if object.validated_by %} par {{ object.validated_by.get_full_name|default:object.validated_by.username }}{% endif %} le {{ object.validated_at|date:"d/m/Y H:i" }}.</p>
+      <p class="small text-muted">Le résultat redevient « Saisi » : il pourra être corrigé puis validé de nouveau. Il disparaît du compte rendu
+        tant qu'il n'est pas revalidé. L'annulation et son motif sont conservés dans le journal d'activité.</p>
+      <label class="form-label" for="unvalidate_reason">Motif <span class="text-danger">*</span></label>
+      <textarea class="form-control" name="reason" id="unvalidate_reason" rows="3" maxlength="2000" required
+                placeholder="Ex. erreur de saisie de la DO ; échantillon inversé…"></textarea>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Fermer</button>
+      <button class="btn btn-warning"><i class="bi bi-arrow-counterclockwise"></i> Annuler la validation</button></div>
   </form></div>
 </div>
 {% endif %}
