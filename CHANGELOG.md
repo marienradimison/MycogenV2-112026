@@ -40,6 +40,46 @@ des inventaires pour les rôles SL et MB).
 
 ---
 
+## 2026-12-01 — Formulaire de résultat de culture (LJ et MGIT) en sections
+
+Migration : `diagnostic.0019_delai_positivite_lj` (délai de positivité recalculé d'après la date de positivité).
+
+### Modifié
+
+- **Saisie d'un résultat de culture** (LJ et MGIT), en sections :
+  1. *Culture* : échantillon, milieu, décontamination, date d'ensemencement, nombre de tubes (2 LJ / 1 MGIT par
+     défaut), étuve ;
+  2. *Résultat* : date de sortie, résultat, durée d'incubation (calculée) ; si positif : date de positivité
+     (obligatoire) et délai de positivité (calculé) ;
+  3. *Identification* : méthode (« Test SD (MPT64) » par défaut), date d'identification, identification ;
+  4. *Rendu* : date de rendu, réalisé par ; puis commentaires.
+- Cotation LJ, nombre de colonies, test SD et confirmation ZN ne sont plus dans ce formulaire (ils restent saisis
+  par la lecture d'étuve LJ et conservés).
+- **Délai de positivité** (LJ comme MGIT) = date de positivité − date d'ensemencement.
+
+---
+
+## 2026-12-01 — Enregistrement (sexe, région, forme) ; date de rendu des résultats
+
+Migrations : `core.0030_forme_date_rendu` (forme des échantillons existants déduite du type de prélèvement),
+`diagnostic.0018_forme_date_rendu`, `research.0009_forme_date_rendu`.
+
+### Modifié
+
+- **Enregistrement d'un échantillon** : « Sexe » obligatoire ; « Région » remplie automatiquement d'après la
+  provenance / CDT (toujours modifiable) ; nouveau champ obligatoire **« Forme »** (Pulmonaire / Extra-pulmonaire),
+  à côté du type de prélèvement, proposé d'après celui-ci et modifiable. Le Suivi performance (SGQ) et l'export
+  utilisent la forme saisie. Aide de l'identifiant externe corrigée (plus d'attribution automatique).
+
+### Ajouté
+
+- **Date de rendu** dans le formulaire de saisie de chaque résultat (GeneXpert, NPOC, microscopie, cultures,
+  antibiogramme, QuantiFERON, PCR, LPA) et à la création d'un run ELISA. Vide : date de la validation (renseignée
+  automatiquement à la validation). La date de rendu affichée (Validation, aperçu des résultats, filtre « Rendu du /
+  au ») est la date saisie si elle existe.
+
+---
+
 ## 2026-12-01 — Annulation de validation ; plusieurs études par échantillon
 
 Migration : `core.0029_validation_annulable_etudes` (l'étude actuelle de chaque échantillon devient sa première étude).

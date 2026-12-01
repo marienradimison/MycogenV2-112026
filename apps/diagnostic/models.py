@@ -237,11 +237,11 @@ class Culture(TestResult):
         return f"Culture {self.medium} — {self.sample.code}"
 
     def compute_ttp(self):
-        """Délai de positivité (jours), pour une culture positive :
-        MGIT : date de pousse détectée − date d'ensemencement ; LJ : date du résultat − date d'ensemencement."""
+        """Délai de positivité (jours), pour une culture positive (LJ et MGIT) : date de positivité (pousse détectée)
+        − date d'ensemencement ; à défaut, date du résultat − date d'ensemencement."""
         if self.result != "POSITIVE" or not self.inoculated_on:
             return None
-        end = self.growth_on if self.medium == "MGIT" and self.growth_on else self.result_date
+        end = self.growth_on or self.result_date
         if not end:
             return None
         days = (end - self.inoculated_on).days

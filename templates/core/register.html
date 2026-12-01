@@ -50,7 +50,7 @@
           <div class="card-header"><i class="bi bi-droplet me-1"></i> Informations échantillon</div>
           <div class="card-body"><div class="row g-3">
             {% for f in sample_fields %}
-              <div class="{% if f.name == 'code' %}col-md-5{% elif f.name == 'host' %}col-md-7{% elif f.name == 'sample_type' %}col-12{% elif f.name == 'facility' %}col-12{% else %}col-md-6{% endif %} field-{{ f.name }}">{% include "core/_wizard_field.html" %}</div>
+              <div class="{% if f.name == 'code' %}col-md-5{% elif f.name == 'host' %}col-md-7{% elif f.name == 'sample_type' %}col-md-7{% elif f.name == 'tb_site' %}col-md-5{% elif f.name == 'facility' %}col-12{% else %}col-md-6{% endif %} field-{{ f.name }}">{% include "core/_wizard_field.html" %}</div>
             {% endfor %}
             <datalist id="aspect-options">{% for a in aspects %}<option value="{{ a }}">{% endfor %}</datalist>
             <datalist id="host-options">{% for h in hosts %}<option value="{{ h }}">{% endfor %}</datalist>
@@ -136,6 +136,29 @@
 </form>
 {% endblock %}
 {% block extra_js %}
+{{ facility_regions|json_script:"facility-regions" }}{{ pulmonary_types|json_script:"pulmonary-types" }}
+<script>
+/* Région d'après la provenance / CDT (modifiable) ; forme d'après le type de prélèvement (modifiable) */
+(function () {
+  var regions = JSON.parse(document.getElementById('facility-regions').textContent);
+  var pulm = JSON.parse(document.getElementById('pulmonary-types').textContent);
+  var fac = document.getElementById('id_facility'), region = document.getElementById('id_region');
+  var stype = document.getElementById('id_sample_type'), site = document.getElementById('id_tb_site');
+  var autoRegion = null, autoSite = null;
+  function setRegion() {
+    var r = regions[fac.value] || '';
+    if (region && r && (!region.value || region.value === autoRegion)) { region.value = r; autoRegion = r; }
+  }
+  function setSite() {
+    if (!site || !stype.value) return;
+    var s = pulm.indexOf(stype.value) >= 0 ? 'PULM' : 'EXTRA';
+    if (!site.value || site.value === autoSite) { site.value = s; autoSite = s; }
+  }
+  if (fac) fac.addEventListener('change', setRegion);
+  if (stype) stype.addEventListener('change', setSite);
+  setSite();
+})();
+</script>
 <script>
 (function () {
   const form = document.getElementById('wizard');
@@ -278,8 +301,8 @@
   function buildRecap() {
     const rows = [
       ['Patient', text('id_full_name')], ['Âge / sexe', [ $('age-display').value, text('id_sex').replace('—', '') ].filter(Boolean).join(' · ')],
-      ['Identifiant externe', text('id_patient_id') || 'nouveau (attribué automatiquement)'], ['Provenance', text('id_facility')],
-      ['N° échantillon', text('id_code')], ['Prélèvement', [text('id_sample_type'), text('id_type_detail'), text('id_aspect')].filter(Boolean).join(' — ')],
+      ['Identifiant externe', text('id_patient_id') || '—'], ['Provenance', text('id_facility')],
+      ['N° échantillon', text('id_code')], ['Prélèvement', [text('id_sample_type'), text('id_tb_site').replace('—', ''), text('id_type_detail'), text('id_aspect')].filter(Boolean).join(' — ')],
       ['Réception', $('id_received_at').value.replace('T', ' ')],
     ];
     $('recap').innerHTML = rows.map(([k, v]) =>

@@ -18,7 +18,7 @@ from . import qft
 from .lj import reading_date
 from .models import QFTRun, Quantiferon
 
-RESULT_FIELDS = ["test_date", "performed_by", "comment"]
+RESULT_FIELDS = ["test_date", "report_date", "performed_by", "comment"]
 OD_FIELDS = ["od_nil", "od_tb1", "od_tb2", "od_mitogen"]
 IU_FIELDS = ["nil", "tb1", "tb2", "mitogen"]
 
@@ -309,6 +309,7 @@ def run_new(request):
                     messages.warning(request, "Test ELISA non valide : les fiches l'indiqueront.")
                 for sample, ods in rows:
                     q = Quantiferon(sample=sample, run=run, test_date=day, performed_by=run.operator,
+                                    report_date=reading_date(post.get("report_date")),
                                     created_by=request.user, updated_by=request.user,
                                     **{n: v[:10] for n, v in ods.items()})
                     q.save()   # UI/mL calculés depuis les DO et la courbe du run

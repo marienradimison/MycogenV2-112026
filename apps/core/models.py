@@ -324,6 +324,7 @@ class Sample(CodedModel):
                "Trouble", "Jaune", "Citrin", "Louche", "Visqueux"]
     HOSTS = ["Humain", "Bovin", "Porcin", "Ovin", "Caprin", "Canin", "Félin", "Faune sauvage"]
     PULMONARY = {"SPUTUM", "BAL", "GASTRIC_LAV", "GASTRIC_ASP"}
+    TB_SITES = [("PULM", "Pulmonaire"), ("EXTRA", "Extra-pulmonaire")]
     REASONS = [
         ("DIAG", "Diagnostic"),
         ("FU", "Suivi de traitement"),
@@ -362,6 +363,8 @@ class Sample(CodedModel):
     host = models.CharField("hôte", max_length=60, blank=True, default="Humain",
                             help_text="Humain, bovin… : hôte dont provient l'échantillon")
     sample_type = models.CharField("type de prélèvement", max_length=13, choices=TYPES, default="SPUTUM")
+    tb_site = models.CharField("forme", max_length=5, choices=TB_SITES, blank=True,
+                               help_text="Pulmonaire ou extra-pulmonaire (proposée d'après le type de prélèvement)")
     type_detail = models.CharField("précision", max_length=120, blank=True,
                                    help_text="Ex. 2 mL, lobe inférieur droit, ganglion cervical…")
     aspect = models.CharField("aspect", max_length=60, blank=True, help_text="Aspect de l'échantillon")
@@ -406,8 +409,16 @@ class Sample(CodedModel):
 
     @property
     def tb_form(self):
-        """Forme de tuberculose déduite du type de prélèvement."""
-        return "Pulmonaire" if self.sample_type in self.PULMONARY else "Extrapulmonaire"
+        """Forme de tuberculose : saisie à l'enregistrement, sinon déduite du type de prélèvement."""
+        return dict(self.TB_SITES)[self.site_code]
+
+    @property
+    def site_code(self):
+        return self.tb_site or ("PULM" if self.sample_type in self.PULMONARY else "EXTRA")
+
+    @classmethod
+    def site_for_type(cls, sample_type):
+        return "PULM" if sample_type in cls.PULMONARY else "EXTRA"
 
     @property
     def studies_list(self):
@@ -444,6 +455,8 @@ class TestResult(LimsModel):
     performed_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="réalisé par",
                                      on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     result_status = models.CharField("statut", max_length=10, choices=STATUS, default="DRAFT")
+    report_date = models.DateField("date de rendu", null=True, blank=True,
+                                   help_text="Date de remise du résultat ; vide : date de validation")
     validated_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="validé par",
                                      on_delete=models.SET_NULL, null=True, blank=True,
                                      related_name="+", editable=False)
@@ -467,7 +480,11 @@ class TestResult(LimsModel):
         self.validated_by = user
         self.validated_at = timezone.now()
         self.validation_comment = (comment or "").strip()
-        self.save(update_fields=["result_status", "validated_by", "validated_at", "validation_comment", "updated_at"])
+        fields = ["result_status", "validated_by", "validated_at", "validation_comment", "updated_at"]
+        if not self.report_date:   # date de rendu non saisie : celle de la validation
+            self.report_date = timezone.localtime(self.validated_at).date()
+            fields.append("report_date")
+        self.save(update_fields=fields)
 
     def unvalidate(self, user):
         """Annule la validation : le résultat redevient « Saisi » (validateur, date et commentaire effacés).

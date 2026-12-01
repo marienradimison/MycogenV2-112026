@@ -62,8 +62,12 @@ class FeedbackNov30Tests(TestCase):
     def test_mgit_form_and_exit(self):
         today = timezone.localdate()
         form = self.client.get(reverse("diagnostic:culture_create") + "?medium=MGIT").content.decode()
-        for text in ("Date de sortie culture", "Durée d&#x27;incubation (j)", "Délai de positivité (j)", "field-lj_grade"):
+        for text in ("1 — Culture", "2 — Résultat", "3 — Identification", "4 — Rendu", "Date de sortie",
+                     "Durée d&#x27;incubation (j)", "Date de positivité", "Délai de positivité (j)", "Date d&#x27;identification",
+                     'value="Test SD (MPT64)"', "Date de rendu", "Réalisé par"):
             self.assertIn(text, form)
+        for absent in ("field-lj_grade", "field-colony_count", "field-sd_test", "field-zn_confirmation"):
+            self.assertNotIn(absent, form)
         r = self.client.post(reverse("diagnostic:culture_create"), {
             "sample": self.sample.pk, "medium": "MGIT", "decontamination": "NALC",
             "inoculated_on": (today - timedelta(days=12)).isoformat(), "growth_on": (today - timedelta(days=5)).isoformat(),
