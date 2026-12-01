@@ -42,7 +42,10 @@
   <div class="qft-head">
     <img class="logo-left" src="{{ ASSET }}img/Logo_ipm.png" alt="Institut Pasteur de Madagascar">
     <h1>Résultats QuantiFERONS®-TB Gold Plus</h1>
-    <img class="logo-right" src="{{ ASSET }}img/MycobacteriaUnit.png" alt="Unité des Mycobactéries">
+    {% comment %}Logo de l'Unité des Mycobactéries : désactivé en attente de validation hiérarchique (01/12/2026).
+      Pour le réactiver, remplacer la ligne <span> ci-dessous par :
+      <img class="logo-right" src="{{ ASSET }}img/MycobacteriaUnit.png" alt="Unité des Mycobactéries">{% endcomment %}
+    <span class="logo-right" aria-hidden="true"></span>
   </div>
   <div>
       <dl class="qft-meta">

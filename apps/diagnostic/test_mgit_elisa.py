@@ -159,4 +159,5 @@ class ElisaRunFormTests(TestCase):
         self.assertNotIn("31/10/2026", sheet)
         self.assertNotIn("expiration", sheet.lower())
         self.assertIn("RANAIVOSON FRANCOIS | 26-5483 | P-TASA-008", sheet)
-        self.assertLess(sheet.index("Logo_ipm.png"), sheet.index("MycobacteriaUnit.png"))   # IPM à gauche
+        self.assertIn("Logo_ipm.png", sheet)                                 # IPM à gauche
+        self.assertNotIn("MycobacteriaUnit.png", sheet)   # logo de l'unité désactivé (validation hiérarchique)

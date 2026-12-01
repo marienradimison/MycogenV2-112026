@@ -789,7 +789,7 @@ L'export JSON de l'ancien LIMS (fiches patients) est importé par :
 | 28/11/2026 | Retours terrain : identifiant externe laissé vide s'il n'est pas saisi ; GNX-RIF limité à la RIF ; Validation limitée aux analyses avec résultat ; antécédent TB « Inconnu » par défaut, consentement retiré de l'enregistrement ; décontamination NALC-NaOH par défaut ; lecture d'étuve : enregistrement des grandes lectures corrigé, recherche et filtres par mois / date d'ensemencement, boutons « >90 jours » et « semaine | >90 jours », « Ouvrir / Fermer toutes les fiches » |
 | 30/11/2026 | Validation : bouton « Valider la sélection » en haut, filtre sur la date de rendu ; documents qualité : statut « Validé » ; QuantiFERON : « Run ELISA », saisie des résultats en IU/mL ; Culture MGIT : sortie culture, date de sortie, durée d'incubation et délai de positivité calculés |
 | 30/11/2026 | Nouveau run ELISA en une page (modèle « Fiche résultat QuantiFERON®-TB Gold Plus ») : standards en moyenne / %CV / QC, courbe en direct ou saisie manuelle, blocs patients avec résultat immédiat |
-| 01/12/2026 | Fiche QuantiFERON : identifiant « Nom et prénoms / N° échantillon / Identifiant externe », logo de l'Institut Pasteur de Madagascar à gauche (agrandi) et logo de l'Unité des Mycobactéries à droite ; run ELISA : date d'expiration du kit (non imprimée) |
+| 01/12/2026 | Fiche QuantiFERON : identifiant « Nom et prénoms / N° échantillon / Identifiant externe », logo de l'Institut Pasteur de Madagascar à gauche (agrandi) ; logo de l'Unité des Mycobactéries à droite, désactivé en attente de validation ; run ELISA : date d'expiration du kit (non imprimée) |
 
 ---
 
