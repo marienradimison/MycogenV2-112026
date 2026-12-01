@@ -236,10 +236,10 @@ def sample_info(request):
     s = Sample.objects.select_related("patient", "project", "study").filter(code=(request.GET.get("code") or "").strip()).first()
     if not s:
         return JsonResponse({"found": False})
-    project = s.study or s.project
+    studies = s.studies_list
     return JsonResponse({"found": True, "patient": s.patient.full_name if s.patient_id else "",
                          "external_id": s.patient.code if s.patient_id else "",
-                         "project": str(project) if project else "", "requester": s.requester})
+                         "project": " + ".join(str(x) for x in studies) if studies else (str(s.project) if s.project_id else ""), "requester": s.requester})
 
 
 @login_required

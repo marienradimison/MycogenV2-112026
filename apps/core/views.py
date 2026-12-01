@@ -100,7 +100,7 @@ sample_crud = Crud(
     list_display=[("code", "N° échantillon"), ("patient__full_name", "Patient"),
                   ("patient__code", "Identifiant externe"), ("type_display", "Type de prélèvement"),
                   ("facility__name", "Provenance / CDT"), ("received_at", "Date de réception"),
-                  ("project__code", "Projet"), ("study__code", "Étude"), ("case_display", "Cas"), "status"],
+                  ("project__code", "Projet"), ("studies_display", "Étude(s)"), ("case_display", "Cas"), "status"],
     search_fields=["code", "external_id", "patient__code", "patient__last_name", "patient__first_name",
                    "facility__name", "facility__code"],
     list_filter=["sample_type", "status", "project"],

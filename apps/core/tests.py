@@ -1,13 +1,13 @@
 import tempfile
 from decimal import Decimal as D
 
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Group, User
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.core.crud import REGISTRY
-from apps.core.models import Sample
+from apps.core.models import ActivityLog, Sample
 from apps.diagnostic.models import GeneXpertTest, Quantiferon
 from apps.research.models import PCRAssay, PCRRun
 
@@ -302,7 +302,7 @@ class SmokeTests(TestCase):
         p1 = Project.objects.first()
         p2 = Project.objects.create(code="AUTRE", title="x", principal_investigator="y")
         st = Study.objects.create(project=p2, code="CBC")
-        r = self.client.post(reverse("core:register"), self.wizard_data(project=p1.pk, study=st.pk))
+        r = self.client.post(reverse("core:register"), self.wizard_data(project=p1.pk, studies=st.pk))
         self.assertContains(r, "projet choisi")
         self.assertEqual(r.context["step"], 2)
 
@@ -314,17 +314,18 @@ class SmokeTests(TestCase):
         listed.cases.set([index])
         typed = Study.objects.create(project=p, code="T", case_mode="TEXT", case_label="N° d'inclusion")
         page = self.client.get(reverse("core:register")).content.decode()
-        self.assertIn(f'data-mode="LIST" data-label="" data-cases="{index.pk}"', page)
+        self.assertIn('data-mode="LIST" data-label=""', page)
+        self.assertIn(f'data-cases="{index.pk}"', page)
         self.assertIn('data-label="N° d&#x27;inclusion"', page)
         # cas hors de la liste de l'étude → refusé
         r = self.client.post(reverse("core:register"), self.wizard_data(code="26-9101", project=p.pk,
-                                                                        study=listed.pk, case=contact.pk))
+                                                                        studies=listed.pk, case=contact.pk))
         self.assertContains(r, "pas autorisé pour l&#x27;étude L")
         self.client.post(reverse("core:register"), self.wizard_data(code="26-9101", project=p.pk,
-                                                                    study=listed.pk, case=index.pk))
+                                                                    studies=listed.pk, case=index.pk))
         self.assertEqual(Sample.objects.get(code="26-9101").case, index)
         # étude à cas saisi : le texte est conservé, la liste ignorée
-        self.client.post(reverse("core:register"), self.wizard_data(code="26-9102", project=p.pk, study=typed.pk,
+        self.client.post(reverse("core:register"), self.wizard_data(code="26-9102", project=p.pk, studies=typed.pk,
                                                                     case=index.pk, case_text="INC-042"))
         s = Sample.objects.get(code="26-9102")
         self.assertEqual((s.case, s.case_text, s.case_display), (None, "INC-042", "INC-042"))
@@ -674,3 +675,56 @@ class RobustnessTests(TestCase):
             self.assertIn("attachment", r["Content-Disposition"])
             self.assertEqual(r["X-Content-Type-Options"], "nosniff")
             self.assertNotIn("attachment", img["Content-Disposition"])
+
+
+class UnvalidateAndStudiesTests(TestCase):
+    """Annulation d'une validation ; plusieurs études par échantillon."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("init_mycogen", verbosity=0)
+        cls.admin = User.objects.create_superuser("adm-uv", "u@example.org", "x", first_name="Hanta")
+        cls.tl = User.objects.create_user("tl-uv", password="x")
+        cls.tl.groups.add(Group.objects.get(role_code__code="TL"))
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def test_unvalidate_result(self):
+        from apps.diagnostic.models import Microscopy
+        s = Sample.objects.create(requested_analyses=[])
+        m = Microscopy.objects.create(sample=s, grade="NEG")
+        m.validate(self.admin, "OK")
+        url = reverse("diagnostic:microscopy_unvalidate", args=[m.pk])
+        self.assertContains(self.client.get(m.get_absolute_url()), "Annuler la validation")
+        self.client.post(url, {"reason": ""})                          # motif obligatoire
+        m.refresh_from_db()
+        self.assertEqual(m.result_status, "VALIDATED")
+        self.client.post(url, {"reason": "Erreur de lame"})
+        m.refresh_from_db()
+        self.assertEqual((m.result_status, m.validated_by, m.validated_at, m.validation_comment), ("DRAFT", None, None, ""))
+        entry = ActivityLog.objects.filter(action="UNVALIDATE").latest("timestamp")
+        self.assertEqual(entry.changes["motif"], "Erreur de lame")
+        self.assertNotEqual(Sample.objects.get(pk=s.pk).status, "COMPLETED")   # statut recalculé
+        m.validate(self.admin)
+        self.client.force_login(self.tl)                                # technicien : pas d'annulation
+        self.assertEqual(self.client.post(url, {"reason": "x"}).status_code, 403)
+        self.assertNotContains(self.client.get(m.get_absolute_url()), "Annuler la validation")
+
+    def test_sample_with_several_studies(self):
+        from apps.research.models import Project, Study
+        p = Project.objects.create(code="MULTI", title="Projet multi", principal_investigator="X")
+        a = Study.objects.create(project=p, code="A-ETUDE", name="Étude A")
+        b = Study.objects.create(project=p, code="B-ETUDE", name="Étude B")
+        page = self.client.get(reverse("core:register")).content.decode()
+        self.assertIn('type="checkbox" name="studies"', page)
+        r = self.client.post(reverse("core:register"), SmokeTests.wizard_data(self, code="26-9201", project=p.pk,
+                                                                               studies=[a.pk, b.pk]))
+        self.assertEqual(r.status_code, 302)
+        s = Sample.objects.get(code="26-9201")
+        self.assertEqual(s.study, a)                                     # étude principale : la première
+        self.assertEqual(s.studies_display, "A-ETUDE + B-ETUDE")
+        self.assertIn("A-ETUDE + B-ETUDE", self.client.get(s.get_absolute_url()).content.decode())
+        self.assertIn("A-ETUDE + B-ETUDE", self.client.get(reverse("core:sample_list")).content.decode())
+        export = self.client.get(reverse("core:sample_list") + "?export=csv").content.decode("utf-8-sig")
+        self.assertIn("A-ETUDE + B-ETUDE", export)

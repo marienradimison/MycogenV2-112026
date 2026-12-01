@@ -24,10 +24,10 @@ def person(user):
 def base_context(sample):
     analyses = sample_analyses(sample)
     results = [r for a in analyses for r in a["results"] if hasattr(r, "is_validated")]
-    project = sample.study or sample.project
+    studies = sample.studies_list
     return {
         "sample": sample, "patient": sample.patient, "analyses": analyses, "today": timezone.localdate(),
-        "now": timezone.now(), "project_label": str(project) if project else "—",
+        "now": timezone.now(), "project_label": " + ".join(str(s) for s in studies) if studies else (str(sample.project) if sample.project else "—"),
         "technician": next((person(r.performed_by) for r in results if r.performed_by), ""),
         "biologist": next((person(r.validated_by) for r in results if r.validated_by), ""),
         "comments": [r.comment for r in results if r.comment and "Importé automatiquement" not in r.comment],

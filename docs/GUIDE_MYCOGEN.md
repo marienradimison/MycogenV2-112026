@@ -538,6 +538,13 @@ seuil, plaque ou flowcell…) et la liste des échantillons analysés, avec un b
 Les sous-modules bioinformatiques (analyses génomiques, pipelines) ne sont plus dans le menu ; leurs données sont
 conservées.
 
+**Plusieurs études** : à l'enregistrement, cocher une ou plusieurs études du projet ; la première cochée
+(étude principale) détermine la saisie du cas. Toutes les études s'affichent dans la liste, la fiche, l'export et
+le compte rendu.
+
+**Annuler une validation** (SL, MB, CDS) : sur la fiche d'un résultat validé, bouton « Annuler la validation »,
+motif obligatoire ; le résultat redevient « Saisi » et l'annulation est tracée dans le journal d'activité.
+
 **Configurer les études et cas** (Recherche → Études & cas, ou Administration) : pour chaque étude, choisir
 *Saisie du cas* — « Cas du projet (tous) », « Cas spécifiques à l'étude » (cocher les cas autorisés, du même
 projet), « Cas à saisir (texte libre) » (avec un libellé, ex. « N° d'inclusion ») ou « Pas de cas ».
@@ -790,6 +797,7 @@ L'export JSON de l'ancien LIMS (fiches patients) est importé par :
 | 30/11/2026 | Validation : bouton « Valider la sélection » en haut, filtre sur la date de rendu ; documents qualité : statut « Validé » ; QuantiFERON : « Run ELISA », saisie des résultats en IU/mL ; Culture MGIT : sortie culture, date de sortie, durée d'incubation et délai de positivité calculés |
 | 30/11/2026 | Nouveau run ELISA en une page (modèle « Fiche résultat QuantiFERON®-TB Gold Plus ») : standards en moyenne / %CV / QC, courbe en direct ou saisie manuelle, blocs patients avec résultat immédiat |
 | 01/12/2026 | Fiche QuantiFERON : identifiant « Nom et prénoms / N° échantillon / Identifiant externe », logo de l'Institut Pasteur de Madagascar à gauche (agrandi) ; logo de l'Unité des Mycobactéries à droite, désactivé en attente de validation ; run ELISA : date d'expiration du kit (non imprimée) |
+| 01/12/2026 | Annulation d'une validation (motif obligatoire, tracée) ; plusieurs études par échantillon (cases à cocher à l'enregistrement) |
 
 ---
 

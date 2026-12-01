@@ -288,6 +288,8 @@ class Command(BaseCommand):
             requested_analyses=requested, notes="\n".join(notes),
         )
         sample.save()
+        if study:
+            sample.studies.add(study)
         created = timezone.make_aware(datetime.fromisoformat(s["createdAt"].replace("Z", ""))) if s.get("createdAt") else None
         if created:
             Sample.objects.filter(pk=sample.pk).update(created_at=created)

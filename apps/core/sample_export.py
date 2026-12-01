@@ -168,7 +168,7 @@ def sample_values(s):
         val(p.address if p else ""), val(s.facility.region if s.facility else ""), facility, val(s.requester),
         val(s.requester_contact), val(s.host), s.type_display, s.tb_form, val(s.aspect), num(s.volume_ml),
         day(s.collected_at), day(s.received_at), val(s.project.code if s.project else ""),
-        val(s.study.code if s.study else ""), val(s.case_display), val(s.conform),
+        val(s.studies_display), val(s.case_display), val(s.conform),
         val(s.non_conformity) if not s.conform else NA,
         val(p.get_hiv_status_display() if p else ""), s.get_status_display(),
     ]
@@ -178,7 +178,7 @@ def export_samples(qs):
     from apps.bioinfo.models import Analysis
     from apps.diagnostic.models import DST, Culture, GeneXpertTest, Microscopy, NPOCTest, Quantiferon
 
-    qs = qs.select_related("patient", "facility", "project", "study", "case")
+    qs = qs.select_related("patient", "facility", "project", "study", "case").prefetch_related("studies")
     sources = {
         "gx": GeneXpertTest.objects.order_by("-test_date", "-id"),
         "micro": Microscopy.objects.order_by("-test_date", "-id"),

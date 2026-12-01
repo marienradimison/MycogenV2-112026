@@ -348,8 +348,11 @@ class Sample(CodedModel):
                                  null=True, blank=True, related_name="samples")
     project = models.ForeignKey("research.Project", verbose_name="projet",
                                 on_delete=models.SET_NULL, null=True, blank=True, related_name="samples")
-    study = models.ForeignKey("research.Study", verbose_name="étude", on_delete=models.SET_NULL,
-                              null=True, blank=True, related_name="samples")
+    study = models.ForeignKey("research.Study", verbose_name="étude principale", on_delete=models.SET_NULL,
+                              null=True, blank=True, related_name="samples",
+                              help_text="Première des études cochées : elle détermine la saisie du cas")
+    studies = models.ManyToManyField("research.Study", verbose_name="études", blank=True,
+                                     related_name="linked_samples")
     case_text = models.CharField("cas (saisi)", max_length=120, blank=True,
                                  help_text="Pour les études dont le cas est saisi au lieu d'être choisi dans une liste.")
     case = models.ForeignKey("research.ProjectCase", verbose_name="cas", on_delete=models.SET_NULL,
@@ -407,6 +410,19 @@ class Sample(CodedModel):
         return "Pulmonaire" if self.sample_type in self.PULMONARY else "Extrapulmonaire"
 
     @property
+    def studies_list(self):
+        """Études de l'échantillon (l'étude principale en premier)."""
+        studies = list(self.studies.all()) if self.pk else []
+        if self.study_id and self.study_id not in [s.pk for s in studies]:
+            studies.insert(0, self.study)
+        studies.sort(key=lambda s: (s.pk != self.study_id, s.code))
+        return studies
+
+    @property
+    def studies_display(self):
+        return " + ".join(s.code for s in self.studies_list)
+
+    @property
     def case_display(self):
         return self.case.name if self.case_id else self.case_text
 
@@ -452,6 +468,17 @@ class TestResult(LimsModel):
         self.validated_at = timezone.now()
         self.validation_comment = (comment or "").strip()
         self.save(update_fields=["result_status", "validated_by", "validated_at", "validation_comment", "updated_at"])
+
+    def unvalidate(self, user):
+        """Annule la validation : le résultat redevient « Saisi » (validateur, date et commentaire effacés).
+        La trace (qui, quand, motif) est conservée dans le journal d'activité."""
+        self.result_status = "DRAFT"
+        self.validated_by = None
+        self.validated_at = None
+        self.validation_comment = ""
+        self.updated_by = user
+        self.save(update_fields=["result_status", "validated_by", "validated_at", "validation_comment", "updated_by",
+                                 "updated_at"])
 
     @property
     def is_validated(self):
@@ -549,7 +576,7 @@ class ActivityLog(models.Model):
     """Journal d'audit des actions utilisateurs."""
 
     ACTIONS = [("CREATE", "Création"), ("UPDATE", "Modification"), ("DELETE", "Suppression"),
-               ("VALIDATE", "Validation")]
+               ("VALIDATE", "Validation"), ("UNVALIDATE", "Annulation de validation")]
     timestamp = models.DateTimeField("date", auto_now_add=True)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="utilisateur",
                              on_delete=models.SET_NULL, null=True)

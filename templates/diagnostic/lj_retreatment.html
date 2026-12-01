@@ -14,7 +14,7 @@
         <tr data-href="{{ c.get_absolute_url }}">
           <td><a class="mono fw-semibold" href="{{ c.get_absolute_url }}">{{ c.sample.code }}</a></td>
           <td>{{ c.sample.patient.full_name|default:"—" }}</td>
-          <td>{{ c.sample.project.code|default:"—" }}</td><td>{{ c.sample.study.code|default:"—" }}</td>
+          <td>{{ c.sample.project.code|default:"—" }}</td><td>{{ c.sample.studies_display|default:"—" }}</td>
           <td>{{ c.sample.case_display|default:"—" }}</td>
           <td class="text-nowrap">{{ c.inoculated_on|date:"d/m/Y" }}</td><td class="text-nowrap">{{ c.result_date|date:"d/m/Y"|default:"—" }}</td>
           <td>{{ c.n_retreated }}</td>
@@ -36,7 +36,7 @@
         <tr data-href="{{ r.latest.get_absolute_url }}">
           <td><a class="mono fw-semibold" href="{{ r.sample.get_absolute_url }}">{{ r.sample.code }}</a></td>
           <td>{{ r.sample.patient.full_name|default:"—" }}</td>
-          <td>{{ r.sample.project.code|default:"—" }}</td><td>{{ r.sample.study.code|default:"—" }}</td>
+          <td>{{ r.sample.project.code|default:"—" }}</td><td>{{ r.sample.studies_display|default:"—" }}</td>
           <td>{{ r.sample.case_display|default:"—" }}</td>
           <td class="fw-semibold">{{ r.count }}</td>
           <td class="small">{% for d in r.dates %}{{ d|date:"d/m/Y" }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
