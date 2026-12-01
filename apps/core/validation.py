@@ -115,14 +115,18 @@ def rendered_between(qs, d_from, d_to):
     if not (d_from or d_to):
         return qs
     other = "result_date" if qs.model._meta.model_name == "culture" else "test_date"
-    validated, pending = Q(validated_at__isnull=False), Q(validated_at__isnull=True)
+    entered = Q(report_date__isnull=False)
+    validated = Q(report_date__isnull=True, validated_at__isnull=False)
+    pending = Q(report_date__isnull=True, validated_at__isnull=True)
     if d_from:
+        entered &= Q(report_date__gte=d_from)
         validated &= Q(validated_at__date__gte=d_from)
         pending &= Q(**{f"{other}__gte": d_from})
     if d_to:
+        entered &= Q(report_date__lte=d_to)
         validated &= Q(validated_at__date__lte=d_to)
         pending &= Q(**{f"{other}__lte": d_to})
-    return qs.filter(validated | pending)
+    return qs.filter(entered | validated | pending)
 
 
 def with_results(qs):
@@ -163,6 +167,8 @@ def collect_rows(cruds, f, limit=500):
 def rendered_on(obj):
     """Date de rendu : validation si le résultat est validé, sinon date du résultat.
     Une culture encore en cours n'a pas de date de rendu."""
+    if getattr(obj, "report_date", None):   # date de rendu saisie
+        return obj.report_date
     if obj.validated_at:
         return timezone.localtime(obj.validated_at).date()
     if obj._meta.model_name == "culture":

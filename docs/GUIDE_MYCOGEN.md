@@ -490,6 +490,13 @@ Analyses TB → QuantiFERON-TB → **Runs ELISA et fiches de résultats**.
 Corriger une DO de standard recalcule les résultats non validés du run saisis en DO. La saisie directe des UI/mL
 reste possible, avec ou sans run.
 
+### Saisie d'un résultat de culture (LJ et MGIT)
+Le formulaire est organisé en sections : **1 — Culture** (échantillon, milieu, décontamination, date d'ensemencement,
+nombre de tubes, étuve) ; **2 — Résultat** (date de sortie, résultat, durée d'incubation calculée ; pour une culture
+positive : date de positivité obligatoire et délai de positivité calculé) ; **3 — Identification** (méthode — Test SD
+(MPT64) par défaut —, date d'identification, identification) ; **4 — Rendu** (date de rendu, réalisé par) ;
+commentaires. Cotation LJ, colonies et test SD sont saisis par la lecture d'étuve.
+
 ### Culture MGIT : formulaire et sortie culture
 - **Formulaire** (milieu MGIT) : pas de tubes, de cotation LJ ni de nombre de colonies ; « **Date de sortie culture** » ;
   **durée d'incubation** (sortie − ensemencement) et **délai de positivité** (pousse détectée − ensemencement)
@@ -537,6 +544,10 @@ seuil, plaque ou flowcell…) et la liste des échantillons analysés, avec un b
 
 Les sous-modules bioinformatiques (analyses génomiques, pipelines) ne sont plus dans le menu ; leurs données sont
 conservées.
+
+**Enregistrement** : le sexe et la **forme** (pulmonaire / extra-pulmonaire, proposée d'après le type de
+prélèvement) sont obligatoires ; la région du patient se remplit d'après la provenance / CDT (modifiable).
+Chaque saisie de résultat comporte une **date de rendu** (vide : date de validation).
 
 **Plusieurs études** : à l'enregistrement, cocher une ou plusieurs études du projet ; la première cochée
 (étude principale) détermine la saisie du cas. Toutes les études s'affichent dans la liste, la fiche, l'export et
@@ -798,6 +809,8 @@ L'export JSON de l'ancien LIMS (fiches patients) est importé par :
 | 30/11/2026 | Nouveau run ELISA en une page (modèle « Fiche résultat QuantiFERON®-TB Gold Plus ») : standards en moyenne / %CV / QC, courbe en direct ou saisie manuelle, blocs patients avec résultat immédiat |
 | 01/12/2026 | Fiche QuantiFERON : identifiant « Nom et prénoms / N° échantillon / Identifiant externe », logo de l'Institut Pasteur de Madagascar à gauche (agrandi) ; logo de l'Unité des Mycobactéries à droite, désactivé en attente de validation ; run ELISA : date d'expiration du kit (non imprimée) |
 | 01/12/2026 | Annulation d'une validation (motif obligatoire, tracée) ; plusieurs études par échantillon (cases à cocher à l'enregistrement) |
+| 01/12/2026 | Enregistrement : sexe obligatoire, région d'après le CDT, champ « Forme » (pulmonaire / extra-pulmonaire) ; date de rendu dans chaque saisie de résultat |
+| 01/12/2026 | Formulaire de résultat de culture (LJ / MGIT) en sections : Culture, Résultat (positivité), Identification (Test SD par défaut), Rendu ; délai de positivité depuis la date de positivité |
 
 ---
 

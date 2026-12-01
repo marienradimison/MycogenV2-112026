@@ -10,7 +10,7 @@ from .mgit import mgit_tabs
 from .qft_views import CRUDS as QFT_CRUDS
 
 # result_status n'est pas éditable : il passe à « Validé » uniquement via l'action de validation.
-RESULT_FIELDS = ["test_date", "performed_by", "comment"]
+RESULT_FIELDS = ["test_date", "report_date", "performed_by", "comment"]
 
 
 def culture_extra(c):
@@ -25,51 +25,66 @@ def culture_extra(c):
     if c.retreat_status == "RETREATED" and c.retreated_on:
         rows.append(("Retraitée le (nouvel ensemencement)", f"{c.retreated_on:%d/%m/%Y}"))
     return rows
-LJ_ONLY = ["tube_count", "lj_grade", "colony_count"]
-
-
 class CultureForm(LimsModelForm):
-    """Culture LJ ou MGIT. MGIT : ni tubes, ni cotation LJ, ni nombre de colonies ; « date de sortie culture » ;
-    durée d'incubation et délai de positivité calculés (affichés, non saisis)."""
+    """Culture LJ ou MGIT, en quatre sections : Culture, Résultat (positivité si positif), Identification, Rendu.
+    Durée d'incubation et délai de positivité calculés (affichés, non saisis)."""
+
+    SECTIONS = [
+        ("Culture", "bi-moisture", ["sample", "medium", "decontamination", "inoculated_on", "tube_count", "incubator"]),
+        ("Résultat", "bi-clipboard2-check", ["result_date", "result", "incubation_display", "growth_on", "ttp_display"]),
+        ("Identification", "bi-search", ["id_method", "sd_date", "identification"]),
+        ("Rendu", "bi-send-check", ["report_date", "performed_by"]),
+        ("Commentaires", "bi-chat-left-text", ["comment"]),
+    ]
+    POSITIVE_ONLY = ("growth_on", "ttp_display")
+    DEFAULT_ID_METHOD = "Test SD (MPT64)"
 
     incubation_display = forms.CharField(label="Durée d'incubation (j)", required=False, disabled=True,
                                          help_text="Calculée : date de sortie − date d'ensemencement")
     ttp_display = forms.CharField(label="Délai de positivité (j)", required=False, disabled=True,
-                                  help_text="Calculé : date de pousse détectée − date d'ensemencement")
+                                  help_text="Calculé : date de positivité − date d'ensemencement")
 
     class Meta:
         model = Culture
-        fields = ["sample", "medium", "tube_count", "decontamination", "inoculated_on", "incubator", "growth_on",
-                  "sd_test", "sd_date", "result", "result_date", "lj_grade", "colony_count", "zn_confirmation",
-                  "identification", "id_method", "performed_by", "comment"]
+        fields = ["sample", "medium", "decontamination", "inoculated_on", "tube_count", "incubator",
+                  "result_date", "result", "growth_on", "id_method", "sd_date", "identification",
+                  "report_date", "performed_by", "comment"]
         formfield_callback = lims_formfield
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        medium = (self.data.get("medium") if self.is_bound else None) or self.initial.get("medium") \
-            or self.instance.medium or "MGIT"
-        self.medium = medium
-        self.fields["result_date"].label = "Date de sortie culture" if medium == "MGIT" else "Date du résultat"
-        if medium == "MGIT":
-            self.fields["result_date"].help_text = "Sortie de l'automate : obligatoire dès qu'un résultat est rendu"
-        # champs calculés placés juste après les dates qu'ils utilisent
-        order = list(self.fields)
-        for name in ("incubation_display", "ttp_display"):
-            order.remove(name)
-        i = order.index("result_date") + 1
-        self.order_fields(order[:i] + ["incubation_display", "ttp_display"] + order[i:])
-        for name in LJ_ONLY:
-            self.fields[name].required = False
+        f = self.fields
+        f["result_date"].label = "Date de sortie"
+        f["result_date"].help_text = "Obligatoire dès qu'un résultat est rendu"
+        f["growth_on"].label = "Date de positivité"
+        f["growth_on"].help_text = ""
+        f["id_method"].label = "Méthode"
+        f["id_method"].help_text = ""
+        f["sd_date"].label = "Date d'identification"
+        f["identification"].label = "Identification"
+        f["tube_count"].label = "Nombre de tubes"
+        f["tube_count"].required = False
+        f["tube_count"].help_text = "Par défaut : 2 (LJ), 1 (MGIT)"
+        f["incubator"].label = "Étuve"
+        if not self.instance.id_method and not self.is_bound:
+            self.initial.setdefault("id_method", self.DEFAULT_ID_METHOD)
         if self.instance.pk:
             inc, ttp = self.instance.incubation_days, self.instance.ttp_days
             self.initial["incubation_display"] = "" if inc is None else inc
             self.initial["ttp_display"] = "" if ttp is None else int(ttp)
 
+    def sections(self):
+        return [(title, icon, [self[name] for name in names]) for title, icon, names in self.SECTIONS]
+
     def clean(self):
         data = super().clean()
-        if data.get("medium") == "MGIT":   # champs propres à la culture LJ
-            data["lj_grade"], data["colony_count"] = "", None
-            data["tube_count"] = data.get("tube_count") or 1
+        if not data.get("tube_count"):
+            data["tube_count"] = 1 if data.get("medium") == "MGIT" else Culture.LJ_TUBES
+        if data.get("result") == "POSITIVE" and not data.get("growth_on"):
+            self.add_error("growth_on", "Indiquez la date de positivité d'une culture positive.")
+        growth, exit_date = data.get("growth_on"), data.get("result_date")
+        if growth and exit_date and growth > exit_date:
+            self.add_error("growth_on", "La date de positivité est postérieure à la date de sortie.")
         return data
 
 

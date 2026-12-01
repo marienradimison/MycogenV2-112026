@@ -1,28 +1,58 @@
-{% extends "generic/form.html" %}
+{% extends "base.html" %}{% load lims %}
+{% block title %}{% if object %}Modifier {{ object }}{% else %}Nouvelle culture{% endif %}{% endblock %}
+{% block content %}
+<div class="page-title">
+  {% crud_url crud 'list' as list_url %}{% if object.pk %}{% include "generic/_back.html" with fallback=object.get_absolute_url %}{% else %}{% include "generic/_back.html" with fallback=list_url %}{% endif %}
+  <div class="icon"><i class="bi {{ crud.icon }}"></i></div>
+  <div>
+    <div class="small text-muted"><a href="{% crud_url crud 'list' %}">{{ crud.title }}</a></div>
+    <h1>{% if object %}Modifier {{ object }}{% else %}Nouvelle culture{% endif %}</h1>
+  </div>
+</div>
+<form method="post" enctype="multipart/form-data" class="lims-form" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>{% endif %}
+  {% for title, icon, fields in form.sections %}
+  <div class="card mb-3 culture-section" data-section="{{ forloop.counter }}">
+    <div class="card-header fw-semibold"><i class="bi {{ icon }} me-2"></i>{{ forloop.counter }} — {{ title }}</div>
+    <div class="card-body"><div class="row g-3">
+      {% for field in fields %}
+        <div class="{% if field.widget_type == 'textarea' %}col-12{% else %}col-md-6 col-xl-4{% endif %} field-{{ field.name }}{% if field.name in form.POSITIVE_ONLY %} positive-only{% endif %}">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+      {% if title == "Résultat" %}<div class="col-12 small text-muted positive-hint">Date et délai de positivité : uniquement pour une culture positive.</div>{% endif %}
+      {% if title == "Identification" %}<div class="col-12 small text-muted">Méthode par défaut : Test SD (MPT64).</div>{% endif %}
+    </div></div>
+  </div>
+  {% endfor %}
+  <div class="d-flex gap-2">
+    <button class="btn btn-primary"><i class="bi bi-check-lg"></i> Enregistrer</button>
+    <a class="btn btn-light" href="{% if object %}{{ object.get_absolute_url }}{% else %}{% crud_url crud 'list' %}{% endif %}">Annuler</a>
+  </div>
+</form>
+{% endblock %}
 {% block extra_js %}
 <script>
-/* Culture LJ / MGIT : champs propres au milieu ; durée d'incubation et délai de positivité calculés en direct */
+/* Culture LJ / MGIT : positivité affichée pour une culture positive ; durée d'incubation et délai de positivité calculés */
 (function () {
-  var medium = document.getElementById('id_medium');
-  if (!medium) return;
   var $ = function (id) { return document.getElementById(id); };
-  var LJ_ONLY = ['tube_count', 'lj_grade', 'colony_count'];
   function days(a, b) {
     if (!a || !b) return '';
     var d = Math.round((new Date(b) - new Date(a)) / 86400000);
     return d >= 0 ? d : '';
   }
   function update() {
-    var mgit = medium.value === 'MGIT';
-    LJ_ONLY.forEach(function (n) { var el = document.querySelector('.field-' + n); if (el) el.hidden = mgit; });
-    var label = document.querySelector('label[for=id_result_date]');
-    if (label) label.firstChild.nodeValue = (mgit ? 'Date de sortie culture' : 'Date du résultat') + ' ';
     var start = $('id_inoculated_on').value, exit = $('id_result_date').value, growth = $('id_growth_on').value;
-    $('id_incubation_display').value = days(start, exit);
     var positive = $('id_result').value === 'POSITIVE';
-    $('id_ttp_display').value = positive ? days(start, mgit ? (growth || exit) : exit) : '';
+    document.querySelectorAll('.positive-only').forEach(function (el) { el.hidden = !positive && !growth; });
+    document.querySelector('.positive-hint').hidden = positive || !!growth;
+    $('id_incubation_display').value = days(start, exit);
+    $('id_ttp_display').value = positive ? days(start, growth || exit) : '';
   }
-  ['id_medium', 'id_inoculated_on', 'id_result_date', 'id_growth_on', 'id_result'].forEach(function (id) {
+  ['id_inoculated_on', 'id_result_date', 'id_growth_on', 'id_result'].forEach(function (id) {
     var el = $(id); if (el) { el.addEventListener('change', update); el.addEventListener('input', update); }
   });
   update();

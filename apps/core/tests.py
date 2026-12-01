@@ -134,7 +134,7 @@ class SmokeTests(TestCase):
     def wizard_data(self, **extra):
         data = {"full_name": "RAZAFY Lalao", "birth_date": "1985-03-02", "sex": "F", "address": "Antanety",
                 "patient_id": "", "facility": "", "requester": "Dr R", "code": Sample.next_code(),
-                "sample_type": "SPUTUM", "type_detail": "2 mL", "collected_on": "2026-10-10",
+                "sample_type": "SPUTUM", "tb_site": "PULM", "type_detail": "2 mL", "collected_on": "2026-10-10",
                 "received_at": "2026-10-11T09:00", "analyses": ["GNX-RIF", "FLUO-AUR"],
                 "hiv_status": "NEG", "tb_history": "NEW", "phone": "034 00 000 00", "conform": "on"}
         data.update(extra)
@@ -226,10 +226,12 @@ class SmokeTests(TestCase):
                 "result": "POSITIVE", "result_date": "", "tube_count": 2, "colony_count": 12}
         self.assertContains(self.client.post(url, data), "Indiquez la date du résultat")
         data["result_date"] = "2026-09-01"
+        self.assertContains(self.client.post(url, data), "Indiquez la date de positivité")   # positive : date exigée
+        data["growth_on"] = "2026-09-01"
         self.client.post(url, data)
         c.refresh_from_db()
-        self.assertEqual(c.ttp_days, 20)
-        data["result_date"] = "2026-09-15"
+        self.assertEqual(c.ttp_days, 20)                                  # date de positivité − ensemencement
+        data["result_date"] = data["growth_on"] = "2026-09-15"
         self.client.post(url, data)
         c.refresh_from_db()
         self.assertEqual(c.ttp_days, 34)
@@ -728,3 +730,54 @@ class UnvalidateAndStudiesTests(TestCase):
         self.assertIn("A-ETUDE + B-ETUDE", self.client.get(reverse("core:sample_list")).content.decode())
         export = self.client.get(reverse("core:sample_list") + "?export=csv").content.decode("utf-8-sig")
         self.assertIn("A-ETUDE + B-ETUDE", export)
+
+
+class RegistrationFormeDateRenduTests(TestCase):
+    """Sexe obligatoire, région d'après le CDT, forme ; date de rendu dans chaque saisie de résultat."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = User.objects.create_superuser("adm-fr", "f@example.org", "x")
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def test_registration_sex_region_forme(self):
+        from apps.core.models import Facility
+        cdt = Facility.objects.create(code="T777", name="CDT Test", region="ANALAMANGA")
+        page = self.client.get(reverse("core:register")).content.decode()
+        self.assertIn('"%s": "ANALAMANGA"' % cdt.pk, page)                  # région de chaque CDT pour le formulaire
+        self.assertIn('name="tb_site"', page)
+        data = SmokeTests.wizard_data(self, code="26-9301", sex="", tb_site="")
+        r = self.client.post(reverse("core:register"), data)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("sex", r.context["form"].errors)
+        self.assertIn("tb_site", r.context["form"].errors)
+        r = self.client.post(reverse("core:register"), SmokeTests.wizard_data(self, code="26-9302", tb_site="EXTRA",
+                                                                               facility=cdt.pk, region="ANALAMANGA"))
+        self.assertEqual(r.status_code, 302)
+        s = Sample.objects.get(code="26-9302")
+        self.assertEqual((s.tb_site, s.tb_form), ("EXTRA", "Extra-pulmonaire"))   # saisie > type de prélèvement
+        self.assertEqual(s.patient.region, "ANALAMANGA")
+
+    def test_report_date_in_every_result_form(self):
+        from apps.core.validation import rendered_on, validatable_cruds
+        for crud in validatable_cruds():
+            with self.subTest(form=crud.prefix):
+                url = REGISTRY[crud.model].url("create")
+                if url.startswith("diagnostic:qftrun"):
+                    continue
+                self.assertContains(self.client.get(reverse(url)), 'name="report_date"')
+        from apps.diagnostic.models import Microscopy
+        s = Sample.objects.create()
+        m = Microscopy.objects.create(sample=s, grade="NEG", test_date="2026-11-02", report_date="2026-11-05")
+        self.assertEqual(str(rendered_on(m)), "2026-11-05")                 # date de rendu saisie
+        m.validate(self.admin)
+        m.refresh_from_db()
+        self.assertEqual(str(m.report_date), "2026-11-05")                  # conservée à la validation
+        n = Microscopy.objects.create(sample=s, grade="1+")
+        n.validate(self.admin)
+        n.refresh_from_db()
+        self.assertIsNotNone(n.report_date)                                  # vide : date de validation
+        rows = self.client.get(reverse("core:validation"), {"statut": "tous", "du": "2026-11-05", "au": "2026-11-05"}).context["rows"]
+        self.assertEqual([r["obj"] for r in rows], [m])

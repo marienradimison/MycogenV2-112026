@@ -97,14 +97,14 @@ def compute(year, project=None, validated_only=False):
 
     t = Tally()
     month, patient, dt_ok, received = {}, {}, {}, {}
-    for pk, rec, stype, conform, pid, reason in samples.values_list(
-            "pk", "received_at", "sample_type", "conform", "patient_id", "reason"):
+    for pk, rec, stype, site, conform, pid, reason in samples.values_list(
+            "pk", "received_at", "sample_type", "tb_site", "conform", "patient_id", "reason"):
         local = timezone.localtime(rec)
         m = local.month
         month[pk], patient[pk], received[pk] = m, pid, local.date()
         dt_ok[pk] = reason not in DT_EXCLUDED_REASONS
         t.add("rec", m, pk)
-        t.add("pulm" if stype in Sample.PULMONARY else "extra", m, pk)
+        t.add("pulm" if (site or Sample.site_for_type(stype)) == "PULM" else "extra", m, pk)
         if not conform:
             t.add("rejected", m, pk)
 

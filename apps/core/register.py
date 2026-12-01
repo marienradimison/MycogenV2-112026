@@ -35,7 +35,7 @@ def analysis_choices(sample=None):
 
 PATIENT_FIELDS = ["full_name", "birth_date", "sex", "patient_id", "national_id", "tb_register_number", "phone",
                   "address", "district", "region", "hiv_status", "tb_history", "patient_notes"]
-SAMPLE_FIELDS = ["code", "host", "sample_type", "type_detail", "aspect", "collected_on", "received_at", "facility",
+SAMPLE_FIELDS = ["code", "host", "sample_type", "tb_site", "type_detail", "aspect", "collected_on", "received_at", "facility",
                  "requester", "requester_contact"]
 
 
@@ -44,11 +44,11 @@ class RegistrationForm(BootstrapFormMixin, forms.Form):
     full_name = forms.CharField(label="Nom & Prénom", max_length=250,
                                 widget=forms.TextInput(attrs={"placeholder": "RAKOTO Jean", "autocomplete": "off"}))
     birth_date = forms.DateField(label="Date de naissance", widget=forms.DateInput(attrs=DATE, format=ISO))
-    sex = forms.ChoiceField(label="Sexe", required=False, choices=[("", "—")] + Patient.SEX[:2])
+    sex = forms.ChoiceField(label="Sexe", choices=[("", "—")] + Patient.SEX[:2])
     patient_id = forms.CharField(label="Identifiant externe", max_length=30, required=False,
                                  help_text="Un identifiant peut être partagé par plusieurs patients : en cas de "
                                            "correspondance, choisir le patient ou « nouveau patient ». "
-                                           "Vide : identifiant attribué automatiquement.")
+                                           "Laisser vide s'il n'y en a pas.")
     # patient choisi : n° interne d'un patient existant, « new » pour un nouveau patient, vide = non précisé
     patient_pk = forms.CharField(required=False, widget=forms.HiddenInput)
     national_id = forms.CharField(label="N° CIN / identifiant", max_length=50, required=False)
@@ -56,7 +56,8 @@ class RegistrationForm(BootstrapFormMixin, forms.Form):
     phone = forms.CharField(label="Téléphone", max_length=30, required=False)
     address = forms.CharField(label="Adresse", max_length=255, required=False)
     district = forms.CharField(label="District", max_length=100, required=False)
-    region = forms.CharField(label="Région", max_length=100, required=False)
+    region = forms.CharField(label="Région", max_length=100, required=False,
+                             help_text="Remplie d'après la provenance / CDT ; modifiable")
     hiv_status = forms.ChoiceField(label="Statut VIH", choices=Patient.HIV, initial="INC")
     tb_history = forms.ChoiceField(label="Antécédent TB", choices=Patient.TB_HISTORY, initial="UNK")
     patient_notes = forms.CharField(label="Remarques patient", required=False,
@@ -67,6 +68,8 @@ class RegistrationForm(BootstrapFormMixin, forms.Form):
     host = forms.CharField(label="Hôte", max_length=60, required=False,
                            widget=forms.TextInput(attrs={"list": "host-options", "autocomplete": "off"}))
     sample_type = forms.ChoiceField(label="Type de prélèvement", choices=[("", "—")] + Sample.TYPES)
+    tb_site = forms.ChoiceField(label="Forme", choices=[("", "—")] + Sample.TB_SITES,
+                                help_text="Proposée d'après le type de prélèvement")
     type_detail = forms.CharField(label="Précision", max_length=120, required=False,
                                   widget=forms.TextInput(attrs={"placeholder": "Ex. 2 mL"}))
     aspect = forms.CharField(label="Aspect", max_length=60, required=False,
@@ -164,7 +167,7 @@ class RegistrationForm(BootstrapFormMixin, forms.Form):
 def initial_from(sample):
     p = sample.patient
     data = {
-        "code": sample.code, "sample_type": sample.sample_type, "type_detail": sample.type_detail,
+        "code": sample.code, "sample_type": sample.sample_type, "tb_site": sample.site_code, "type_detail": sample.type_detail,
         "collected_on": timezone.localtime(sample.collected_at).date() if sample.collected_at else None,
         "received_at": timezone.localtime(sample.received_at).replace(second=0, microsecond=0),
         "facility": sample.facility_id, "requester": sample.requester,
@@ -194,6 +197,9 @@ def render_wizard(request, form, sample=None):
         "form": form, "sample": sample, "step": form.step_of_errors() if form.is_bound and form.errors else 1,
         "patient_fields": [form[f] for f in PATIENT_FIELDS],
         "sample_fields": [form[f] for f in SAMPLE_FIELDS], "aspects": Sample.ASPECTS, "hosts": Sample.HOSTS,
+        "facility_regions": {str(pk): region for pk, region in Facility.objects.filter(active=True)
+                             .exclude(region="").values_list("pk", "region")},
+        "pulmonary_types": sorted(Sample.PULMONARY),
     })
 
 
@@ -285,7 +291,7 @@ def save_registration(d, user, sample=None):
     values = {
         "code": d["code"], "patient": patient, "facility": d["facility"], "requester": d["requester"],
         "requester_contact": d["requester_contact"], "aspect": d["aspect"], "host": d["host"],
-        "sample_type": d["sample_type"], "type_detail": d["type_detail"],
+        "sample_type": d["sample_type"], "tb_site": d["tb_site"], "type_detail": d["type_detail"],
         "collected_at": timezone.make_aware(datetime.combine(collected, time(0, 0))) if collected else None,
         "received_at": d["received_at"], "project": d["project"], "study": d["study"], "case": d["case"],
         "case_text": d["case_text"],

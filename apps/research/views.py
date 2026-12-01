@@ -6,7 +6,7 @@ from apps.core.forms import LimsModelForm, lims_formfield
 from .models import (LabNotebook, LPATest, NotebookEntry, PCRAssay, PCRRun, Project, ProjectCase, SequencingLibrary,
                      SequencingRun, Study)
 
-RESULT_FIELDS = ["test_date", "performed_by", "comment"]
+RESULT_FIELDS = ["test_date", "report_date", "performed_by", "comment"]
 SEARCH = ["sample__code", "sample__patient__last_name", "sample__patient__code"]
 
 class StudyForm(LimsModelForm):
@@ -49,7 +49,7 @@ PCR_FIELDS = ["run", "sample", "ref_ct", *PCR_GENES["RISK6"], *PCR_GENES["SWEENE
 class PCRAssayForm(LimsModelForm):
     class Meta:
         model = PCRAssay
-        fields = PCR_FIELDS
+        fields = [*PCR_FIELDS, "report_date"]
         formfield_callback = lims_formfield
 
     def __init__(self, *args, **kwargs):
@@ -135,7 +135,7 @@ CRUDS = [
     Crud(
         PCRAssay, "pcr",
         parent="run",
-        fields=[*PCR_FIELDS, "outcome", "test_date", "performed_by"],
+        fields=[*PCR_FIELDS, "outcome", "test_date", "report_date", "performed_by"],
         form_class=PCRAssayForm,
         list_display=["sample", "sample__patient", "run", "test_date", "score", "outcome", "result_status"],
         search_fields=SEARCH + ["run__run_id"],
