@@ -66,7 +66,7 @@ class FeedbackNov30Tests(TestCase):
                      "Durée d&#x27;incubation (j)", "Date de positivité", "Délai de positivité (j)", "Date d&#x27;identification",
                      'value="Test SD (MPT64)"', "Date de rendu", "Réalisé par"):
             self.assertIn(text, form)
-        for absent in ("field-lj_grade", "field-colony_count", "field-sd_test", "field-zn_confirmation"):
+        for absent in ("field-lj_grade", "field-colony_count", "field-lj_lot", "field-zn_confirmation"):   # MGIT : ni lot ni cotation LJ
             self.assertNotIn(absent, form)
         r = self.client.post(reverse("diagnostic:culture_create"), {
             "sample": self.sample.pk, "medium": "MGIT", "decontamination": "NALC",

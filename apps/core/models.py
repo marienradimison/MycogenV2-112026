@@ -32,6 +32,20 @@ class LimsModel(models.Model):
         return reverse(f"{self.url_base}_detail", args=[self.pk])
 
 
+def sample_code_order(field="code", descending=True):
+    """Tri par N° d'échantillon « AA-NNNN » : année, puis numéro (longueur puis texte, 26-9999 avant 26-10000)."""
+    from django.db.models import F
+    from django.db.models.functions import Length, Substr
+    keys = [Substr(field, 1, 3), Length(field), F(field), F("pk")]
+    return [k.desc() if descending else k.asc() for k in keys]
+
+
+def sample_code_key(code):
+    """Clé Python équivalente à sample_code_order (tri de listes déjà chargées)."""
+    code = code or ""
+    return code[:3], len(code), code
+
+
 def next_code(model, field, prefix, width=5, lock=True):
     """Prochain code séquentiel `<prefix><n>` (ex. 26-0042), calculé numériquement (26-9999 → 26-10000)."""
     qs = model.objects.filter(**{f"{field}__startswith": prefix})

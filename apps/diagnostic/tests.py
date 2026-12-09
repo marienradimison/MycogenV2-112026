@@ -92,8 +92,9 @@ class CultureLJTests(TestCase):
         self.assertIn("FICHE PAILLASSE SORTIE CULTURES", doc)
         self.assertIn("MYC-FIC-008/02", doc)
         self.assertEqual(doc.count('class="fiche-lj"'), 1)      # une seule fiche par lecture
-        self.assertEqual(doc.count('<td class="lab">' + pos.sample.code[:3]), 7)   # une ligne par culture lue
-        self.assertIn(keep.sample.code, doc)
+        self.assertEqual(doc.count('<td class="lab">' + pos.sample.code[:3]), 3)   # sorties positives et négatives
+        for c in (keep, wait, cont2, cont1):
+            self.assertNotIn(c.sample.code, doc)
         blank = self.client.get(reverse("diagnostic:lj_blank_sheet")).content.decode()
         self.assertIn("FICHE PAILLASSE SORTIE CULTURES", blank)
         self.assertIn(keep.sample.code, blank)
@@ -197,3 +198,48 @@ class CultureLJTests(TestCase):
                                "comment": "Porte mal fermée, réglage vérifié"})
         self.assertTrue(TemperatureLog.objects.get().out_of_range)
         self.assertContains(self.client.get(reverse("quality:monitoring")), "39.5")
+
+
+class CultureFormLJTests(TestCase):
+    """Formulaire culture : lot LJ, ensemencé par, cotation (positive), résultat d'identification ; CMTB."""
+
+    def setUp(self):
+        self.user = User.objects.create_superuser("bio-lj", "l@example.org", "x")
+        self.client.force_login(self.user)
+        self.sample = Sample.objects.create(requested_analyses=["Cult-LJ"])
+
+    def post(self, **kw):
+        data = {"sample": self.sample.pk, "medium": "LJ", "decontamination": "NALC", "inoculated_on": "2026-09-01",
+                "tube_count": 2, "lj_lot": "LJ-2611", "inoculated_by": self.user.pk, "result": "POSITIVE",
+                "result_date": "2026-10-01", "growth_on": "2026-09-25", "lj_grade": "1-19", "colony_count": 12,
+                "id_method": "Test SD (MPT64)", "sd_date": "2026-09-26", "sd_test": "INV", "identification": "MTBC"}
+        data.update(kw)
+        return self.client.post(reverse("diagnostic:culture_create"), data)
+
+    def test_new_fields(self):
+        page = self.client.get(reverse("diagnostic:culture_create")).content.decode()
+        for label in ("Lot LJ", "Ensemencé par", "Cotation", "Nombre de colonies", "Invalide"):
+            self.assertIn(label, page)
+        self.assertIn(f'<option value="{self.user.pk}" selected>', page)        # ensemencé par : utilisateur courant
+        self.assertEqual(self.post().status_code, 302)
+        c = Culture.objects.get(sample=self.sample)
+        self.assertEqual((c.lj_lot, c.inoculated_by, c.lj_grade, c.colony_count, c.sd_test),
+                         ("LJ-2611", self.user, "1-19", 12, "INV"))
+        self.assertEqual((c.get_identification_display(), c.get_sd_test_display()), ("CMTB", "Invalide"))
+
+    def test_grade_cleared_unless_positive_lj(self):
+        self.post(result="NEGATIVE", growth_on="")
+        c = Culture.objects.get(sample=self.sample)
+        self.assertEqual((c.lj_grade, c.colony_count, c.lj_lot), ("", None, "LJ-2611"))
+        c.delete()
+        self.post(medium="MGIT")
+        c = Culture.objects.get(sample=self.sample)
+        self.assertEqual((c.lj_grade, c.colony_count, c.lj_lot), ("", None, ""))
+
+    def test_inoculation_lot_and_operator(self):
+        other = User.objects.create_user("tech-lj", password="x")
+        self.client.post(reverse("diagnostic:lj_inoculation"), {
+            "inoculated_on": "2026-09-01", "decontamination": "NALC", "lj_lot": "LJ-77", "inoculated_by": other.pk,
+            "samples": [self.sample.pk]})
+        c = Culture.objects.get(sample=self.sample)
+        self.assertEqual((c.lj_lot, c.inoculated_by), ("LJ-77", other))

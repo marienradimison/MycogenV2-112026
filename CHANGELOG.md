@@ -40,6 +40,30 @@ des inventaires pour les rôles SL et MB).
 
 ---
 
+## 2026-12-09 — Fiche paillasse : microscopie qualitative et quantification ; tri par N° d'échantillon ; culture LJ
+
+Migration : `diagnostic.0020_culture_lot_ensemence_identification` (champs « Lot LJ » et « Ensemencé par »,
+résultat d'identification « Invalide », libellé CMTB).
+
+### Modifié
+
+- **Fiche paillasse** : « Résultat microscopie » qualitatif (Positif / Négatif, ou Non interprétable) ;
+  « Quantification BAAR » quantitative (0, nombre exact pour les rares BAAR, 1+, 2+, 3+) ; « Date Manipulation » retirée.
+  *Fichiers : `apps/diagnostic/models.py` (Microscopy.qualitative / quantification), `templates/documents/bench_sheet.html`*
+- **Tri des tables** : échantillons, résultats d'analyse et Validation triés par N° d'échantillon (année puis numéro),
+  les plus récents en haut ; cultures LJ / MGIT (liste et onglets Culture de la Validation) : les plus anciens en premier.
+  *Fichiers : `apps/core/models.py` (sample_code_order, sample_code_key), `apps/core/crud.py`, `apps/core/validation.py`*
+- **Fiche de lecture étuve** (MYC-FIC-008) : uniquement les sorties positives (CMTB et non CMTB) et négatives de la lecture.
+  *Fichiers : `apps/diagnostic/lj.py`, `templates/diagnostic/lj_reading.html`*
+- **Formulaire de culture LJ** : section 1 « Lot LJ » et « Ensemencé par » (utilisateur courant par défaut, aussi
+  saisis à la mise en étuve) ; section 2 « Cotation » et « Nombre de colonies » pour une culture positive ;
+  section 3 « Résultat » d'identification (Positif / Négatif / Invalide, aussi pour MGIT). Lot et cotation absents en MGIT.
+- **Identification** : « Complexe M. tuberculosis » devient « CMTB ».
+  *Fichiers : `apps/diagnostic/models.py`, `apps/diagnostic/views.py`, `templates/diagnostic/culture_form.html`,
+  `templates/diagnostic/lj_inoculation.html`, `apps/core/result_view.py`*
+
+---
+
 ## 2026-12-01 — Formulaire de résultat de culture (LJ et MGIT) en sections
 
 Migration : `diagnostic.0019_delai_positivite_lj` (délai de positivité recalculé d'après la date de positivité).

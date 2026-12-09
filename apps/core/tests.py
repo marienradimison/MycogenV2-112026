@@ -781,3 +781,47 @@ class RegistrationFormeDateRenduTests(TestCase):
         self.assertIsNotNone(n.report_date)                                  # vide : date de validation
         rows = self.client.get(reverse("core:validation"), {"statut": "tous", "du": "2026-11-05", "au": "2026-11-05"}).context["rows"]
         self.assertEqual([r["obj"] for r in rows], [m])
+
+
+class PaillasseEtTriTests(TestCase):
+    """Fiche paillasse (microscopie qualitative / quantification) ; tri des tables par N° d'échantillon."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("init_mycogen", verbosity=0)
+        cls.admin = User.objects.create_superuser("adm-tri", "t@example.org", "x")
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def test_microscopy_qualitative_and_quantification(self):
+        from apps.diagnostic.models import Microscopy
+        s = Sample.objects.create(requested_analyses=[])
+        cases = [("NEG", None, "Négatif", "0"), ("SCANTY", 7, "Positif", "7"), ("2+", None, "Positif", "2+"),
+                 ("NA", None, "Non interprétable", "")]
+        for grade, count, qual, quant in cases:
+            m = Microscopy(sample=s, grade=grade, afb_count=count)
+            self.assertEqual((m.qualitative, m.quantification), (qual, quant))
+        Microscopy.objects.create(sample=s, grade="SCANTY", afb_count=7)
+        sheet = self.client.get(reverse("core:bench_sheet", args=[s.pk])).content.decode()
+        self.assertIn("Résultat microscopie : <b>Positif</b>", sheet)
+        self.assertIn("Quantification BAAR : <b>7</b>", sheet)
+        self.assertNotIn("Date Manipulation", sheet)
+
+    def test_tables_sorted_by_sample_code(self):
+        from apps.core.models import sample_code_key
+        from apps.diagnostic.models import Culture, Microscopy
+        codes = ["25-9999", "26-0002", "26-0010", "26-10000"]
+        samples = [Sample.objects.create(code=c, requested_analyses=[]) for c in ["26-0010", "25-9999", "26-10000", "26-0002"]]
+        self.assertEqual(sorted(codes, key=sample_code_key), codes)
+        page = self.client.get(reverse("core:sample_list"))
+        self.assertEqual([o.code for o in page.context["object_list"]], codes[::-1])     # plus récents en haut
+        for s in samples:
+            Microscopy.objects.create(sample=s, grade="NEG")
+            Culture.objects.create(sample=s, medium="LJ", inoculated_on="2026-09-01", result="NEGATIVE")
+        micro = self.client.get(reverse("diagnostic:microscopy_list")).context["object_list"]
+        self.assertEqual([o.sample.code for o in micro], codes[::-1])
+        cult = self.client.get(reverse("diagnostic:culture_list")).context["object_list"]
+        self.assertEqual([o.sample.code for o in cult], codes)                            # cultures : plus anciennes d'abord
+        rows = self.client.get(reverse("core:validation") + "?analyse=microscopy").context["rows"]
+        self.assertEqual([r["obj"].sample.code for r in rows], codes[::-1])

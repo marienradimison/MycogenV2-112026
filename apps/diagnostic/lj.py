@@ -10,6 +10,7 @@ Règles de lecture (CNRM) :
 from datetime import timedelta
 
 from django import forms
+from django.contrib.auth import get_user_model
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
@@ -251,26 +252,31 @@ class InoculationForm(BootstrapFormMixin, forms.Form):
     decontamination = forms.ChoiceField(label="Décontamination", choices=Culture.DECONTAMINATION, initial="NALC")
     tube_count = forms.TypedChoiceField(label="Nombre de tubes", choices=Culture.TUBE_COUNTS, coerce=int, initial=2,
                                     required=False, empty_value=2)
+    lj_lot = forms.CharField(label="Lot LJ", max_length=40, required=False)
+    inoculated_by = forms.ModelChoiceField(label="Ensemencé par", queryset=None, required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["incubator"].queryset = incubators()
+        self.fields["inoculated_by"].queryset = get_user_model().objects.filter(is_active=True).order_by(
+            "first_name", "last_name", "username")
 
 
 @login_required
 @permission_required("diagnostic.add_culture", raise_exception=True)
 def lj_inoculation(request):
-    form = InoculationForm(request.POST or None, initial={"inoculated_on": timezone.localdate()})
+    form = InoculationForm(request.POST or None, initial={"inoculated_on": timezone.localdate(), "inoculated_by": request.user.pk})
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         created = 0
+        lot = {"lj_lot": d["lj_lot"], "inoculated_by": d["inoculated_by"] or request.user}
         with transaction.atomic():
             for sid in request.POST.getlist("samples"):
                 sample = Sample.objects.filter(pk=sid).first() if sid.isdigit() else None
                 if sample and not sample.culture_set.filter(medium="LJ").exists():
                     c = Culture.objects.create(sample=sample, medium="LJ", inoculated_on=d["inoculated_on"],
                                                incubator=d["incubator"], decontamination=d["decontamination"], tube_count=d["tube_count"],
-                                               performed_by=request.user, test_date=d["inoculated_on"],
+                                               performed_by=request.user, test_date=d["inoculated_on"], **lot,
                                                created_by=request.user, updated_by=request.user)
                     log(request.user, "CREATE", c)
                     created += 1
@@ -280,7 +286,7 @@ def lj_inoculation(request):
                 if old:
                     c = Culture.objects.create(sample=old.sample, medium="LJ", inoculated_on=d["inoculated_on"],
                                                incubator=d["incubator"], decontamination=d["decontamination"], tube_count=d["tube_count"],
-                                               performed_by=request.user, test_date=d["inoculated_on"],
+                                               performed_by=request.user, test_date=d["inoculated_on"], **lot,
                                                retreat_of=old, created_by=request.user, updated_by=request.user,
                                                comment=f"Retraitement (culture du {old.inoculated_on:%d/%m/%Y} contaminée)")
                     old.retreat_status = "RETREATED"
@@ -373,9 +379,12 @@ def lj_reading_new(request):
         "morph_choices": ReadingEntry.MORPHOLOGY, "sd_control_choices": ReadingEntry.SD_SIGNS,
         "conclusion_choices": ReadingEntry.CONCLUSIONS, "pigments": ReadingEntry.PIGMENTS,
         "baar_aspects": ReadingEntry.BAAR_ASPECTS,
-        "obs_choices": ReadingEntry.OBS[1:], "sd_choices": Culture.SD_RESULTS[1:],
+        "obs_choices": ReadingEntry.OBS[1:], "sd_choices": [("POS", "Positif (CMTB)"), ("NEG", "Négatif (non CMTB)")],
         "growth_min": Culture.GROWTH_MIN_DAYS, "neg_days": Culture.NEGATIVE_AFTER_DAYS,
     })
+
+
+SHEET_ACTIONS = ("POSITIVE", "NON_MTBC", "NEGATIVE")   # fiche de lecture : sorties positives et négatives
 
 
 def sheet_row(entry):
@@ -415,9 +424,9 @@ def lj_reading(request, pk):
     ctx = {"reading": reading, "entries": entries, "sections": sections, "discarded": discarded,
            "remaining": remaining, "tabs": lj_tabs("history"), "project_label": "Culture LJ",
            "back_url": reverse("diagnostic:lj_readings"), "now": timezone.now(),
-           "sheet_rows": [sheet_row(e) for e in entries]}
+           "sheet_rows": [sheet_row(e) for e in entries if e.action in SHEET_ACTIONS]}
     if request.GET.get("print") or request.GET.get("format") == "pdf":
-        ctx["pages"] = sheet_pages([sheet_row(e) for e in entries])
+        ctx["pages"] = sheet_pages(ctx["sheet_rows"])
         return render_document(request, "documents/lj_reading.html", ctx, f"lecture_etuve_{reading.date:%Y-%m-%d}.pdf")
     return render(request, "diagnostic/lj_reading.html", ctx)
 

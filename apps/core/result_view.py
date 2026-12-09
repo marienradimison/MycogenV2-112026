@@ -65,7 +65,7 @@ def result_context(obj, extra_details=()):
             continue
         if obj._meta.model_name == "dst" and f.name in ("panel", "results"):
             continue
-        if obj._meta.model_name == "culture" and obj.medium == "MGIT" and f.name in ("tube_count", "lj_grade",
+        if obj._meta.model_name == "culture" and obj.medium == "MGIT" and f.name in ("tube_count", "lj_lot", "lj_grade",
                                                                                   "colony_count", "tube_number"):
             continue   # champs propres à la culture LJ
         if obj._meta.model_name == "genexperttest" and (
