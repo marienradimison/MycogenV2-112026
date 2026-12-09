@@ -115,6 +115,17 @@ class Crud:
         REGISTRY[model] = self
 
     # -- helpers ---------------------------------------------------------
+    def default_ordering(self):
+        """Échantillons et résultats : par N° d'échantillon, les plus récents en haut ; cultures : les plus anciens."""
+        from .models import Sample, TestResult, sample_code_order
+
+        if self.model is Sample:
+            return sample_code_order("code")
+        if issubclass(self.model, TestResult):
+            return sample_code_order("sample__code", descending=self.opts.model_name != "culture")
+        return None
+
+
     @property
     def opts(self):
         return self.model._meta
@@ -189,8 +200,9 @@ class Crud:
 
             def get_queryset(self):
                 qs = crud.queryset() if crud.queryset else super().get_queryset()
-                if crud.ordering:
-                    qs = qs.order_by(*crud.ordering)
+                ordering = crud.ordering or crud.default_ordering()
+                if ordering:
+                    qs = qs.order_by(*ordering)
                 q = self.request.GET.get("q", "").strip()
                 if q and crud.search_fields:
                     qs = qs.filter(reduce(operator.or_, [Q(**{f"{f}__icontains": q}) for f in crud.search_fields]))
@@ -304,7 +316,7 @@ class Crud:
                 initial = super().get_initial()
                 for k, v in self.request.GET.items():
                     initial[k] = v
-                for name in ("performed_by", "granted_by", "author", "owner", "operator"):  # utilisateur courant par défaut
+                for name in ("performed_by", "inoculated_by", "granted_by", "author", "owner", "operator"):  # utilisateur courant par défaut
                     try:
                         crud.opts.get_field(name)
                         initial.setdefault(name, self.request.user.pk)

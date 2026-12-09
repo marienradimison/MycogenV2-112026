@@ -26,17 +26,20 @@ def culture_extra(c):
         rows.append(("Retraitée le (nouvel ensemencement)", f"{c.retreated_on:%d/%m/%Y}"))
     return rows
 class CultureForm(LimsModelForm):
-    """Culture LJ ou MGIT, en quatre sections : Culture, Résultat (positivité si positif), Identification, Rendu.
-    Durée d'incubation et délai de positivité calculés (affichés, non saisis)."""
+    """Culture LJ ou MGIT, en quatre sections : Culture, Résultat (positivité et cotation si positif), Identification,
+    Rendu. Durée d'incubation et délai de positivité calculés (affichés, non saisis). Lot et cotation : LJ seulement."""
 
     SECTIONS = [
-        ("Culture", "bi-moisture", ["sample", "medium", "decontamination", "inoculated_on", "tube_count", "incubator"]),
-        ("Résultat", "bi-clipboard2-check", ["result_date", "result", "incubation_display", "growth_on", "ttp_display"]),
-        ("Identification", "bi-search", ["id_method", "sd_date", "identification"]),
+        ("Culture", "bi-moisture", ["sample", "medium", "decontamination", "inoculated_on", "tube_count", "incubator",
+                                    "lj_lot", "inoculated_by"]),
+        ("Résultat", "bi-clipboard2-check", ["result_date", "result", "incubation_display", "growth_on", "ttp_display",
+                                             "lj_grade", "colony_count"]),
+        ("Identification", "bi-search", ["id_method", "sd_date", "sd_test", "identification"]),
         ("Rendu", "bi-send-check", ["report_date", "performed_by"]),
         ("Commentaires", "bi-chat-left-text", ["comment"]),
     ]
-    POSITIVE_ONLY = ("growth_on", "ttp_display")
+    POSITIVE_ONLY = ("growth_on", "ttp_display", "lj_grade", "colony_count")
+    LJ_ONLY = ("lj_lot", "lj_grade", "colony_count")
     DEFAULT_ID_METHOD = "Test SD (MPT64)"
 
     incubation_display = forms.CharField(label="Durée d'incubation (j)", required=False, disabled=True,
@@ -46,8 +49,9 @@ class CultureForm(LimsModelForm):
 
     class Meta:
         model = Culture
-        fields = ["sample", "medium", "decontamination", "inoculated_on", "tube_count", "incubator",
-                  "result_date", "result", "growth_on", "id_method", "sd_date", "identification",
+        fields = ["sample", "medium", "decontamination", "inoculated_on", "tube_count", "incubator", "lj_lot",
+                  "inoculated_by", "result_date", "result", "growth_on", "lj_grade", "colony_count",
+                  "id_method", "sd_date", "sd_test", "identification",
                   "report_date", "performed_by", "comment"]
         formfield_callback = lims_formfield
 
@@ -66,6 +70,16 @@ class CultureForm(LimsModelForm):
         f["tube_count"].required = False
         f["tube_count"].help_text = "Par défaut : 2 (LJ), 1 (MGIT)"
         f["incubator"].label = "Étuve"
+        f["lj_lot"].label = "Lot LJ"
+        f["inoculated_by"].label = "Ensemencé par"
+        f["lj_grade"].label = "Cotation"
+        f["colony_count"].label = "Nombre de colonies"
+        f["colony_count"].help_text = "Nombre exact pour 1 à 19 colonies"
+        f["sd_test"].label = "Résultat"
+        medium = self.data.get("medium") if self.is_bound else (self.instance.medium or self.initial.get("medium"))
+        if medium == "MGIT":   # lot et cotation : milieu solide LJ seulement
+            for name in self.LJ_ONLY:
+                del f[name]
         if not self.instance.id_method and not self.is_bound:
             self.initial.setdefault("id_method", self.DEFAULT_ID_METHOD)
         if self.instance.pk:
@@ -74,12 +88,17 @@ class CultureForm(LimsModelForm):
             self.initial["ttp_display"] = "" if ttp is None else int(ttp)
 
     def sections(self):
-        return [(title, icon, [self[name] for name in names]) for title, icon, names in self.SECTIONS]
+        return [(title, icon, [self[name] for name in names if name in self.fields])
+                for title, icon, names in self.SECTIONS]
 
     def clean(self):
         data = super().clean()
         if not data.get("tube_count"):
             data["tube_count"] = 1 if data.get("medium") == "MGIT" else Culture.LJ_TUBES
+        if data.get("medium") != "LJ":
+            data["lj_lot"], data["lj_grade"], data["colony_count"] = "", "", None
+        elif data.get("result") != "POSITIVE":
+            data["lj_grade"], data["colony_count"] = "", None
         if data.get("result") == "POSITIVE" and not data.get("growth_on"):
             self.add_error("growth_on", "Indiquez la date de positivité d'une culture positive.")
         growth, exit_date = data.get("growth_on"), data.get("result_date")

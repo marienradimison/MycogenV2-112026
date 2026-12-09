@@ -20,7 +20,6 @@
       <dt>N° Échantillon :</dt><dd class="mono">{{ sample.code }}</dd>
       <dt>Nature / Type :</dt><dd>{{ sample.type_display }}</dd>
       <dt>Date Réception :</dt><dd>{{ sample.received_at|date:"d/m/Y" }}</dd>
-      <dt>Date Manipulation :</dt><dd>{{ today|date:"d/m/Y" }}</dd>
     </dl>
   </div>
 </div>
@@ -34,8 +33,8 @@
       <p class="field">Coloration : {% if micro %}<b>{{ micro.get_method_display }}</b>{% else %}<span class="line"></span>{% endif %}</p>
     </div>
     <div>
-      <p class="field">Résultat microscope : {% if micro %}<b>{{ micro.get_grade_display }}</b>{% else %}<span class="line"></span>{% endif %}</p>
-      <p class="field">Quantification BAAR : {% if micro and micro.afb_count %}<b>{{ micro.afb_count }} BAAR</b>{% elif micro %}<b>{{ micro.grade }}</b>{% else %}<span class="line"></span>{% endif %}</p>
+      <p class="field">Résultat microscopie : {% if micro %}<b>{{ micro.qualitative }}</b>{% else %}<span class="line"></span>{% endif %}</p>
+      <p class="field">Quantification BAAR : {% if micro and micro.quantification %}<b>{{ micro.quantification }}</b>{% else %}<span class="line"></span>{% endif %}</p>
     </div>
     <div class="subbox mono">
       <div>Citrate : <span class="line"></span></div>

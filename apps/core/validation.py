@@ -137,7 +137,7 @@ def with_results(qs):
 
 
 def collect_rows(cruds, f, limit=500):
-    from .models import AnalysisCode
+    from .models import AnalysisCode, sample_code_key, sample_code_order
 
     catalog, lib = AnalysisCode.catalog(), AnalysisCode.result_catalog()
     d_from, d_to = parse_date(f["du"]), parse_date(f["au"])
@@ -156,11 +156,15 @@ def collect_rows(cruds, f, limit=500):
         if f["q"]:
             qs = qs.filter(Q(sample__code__icontains=f["q"]) | Q(sample__patient__last_name__icontains=f["q"])
                            | Q(sample__patient__first_name__icontains=f["q"]) | Q(sample__patient__code__icontains=f["q"]))
+        qs = qs.order_by(*sample_code_order("sample__code", descending=crud.opts.model_name != "culture"))
         for obj in qs[:limit] if limit else qs:
             rows.append({"crud": crud, "tab": tab, "obj": obj, "token": f"{crud.prefix}:{obj.pk}",
                          "summary": summarize(obj), "codes": result_codes(obj, lib),
                          "code": AnalysisCode.for_result(obj, catalog), "rendered": rendered_on(obj)})
-    rows.sort(key=lambda r: (r["rendered"] or date.min, r["obj"].pk), reverse=True)  # plus récents en haut
+    # par N° d'échantillon : les plus récents en haut, sauf les cultures seules (les plus anciennes d'abord)
+    cultures_only = bool(rows) and all(r["obj"]._meta.model_name == "culture" for r in rows)
+    rows.sort(key=lambda r: (sample_code_key(r["obj"].sample.code), r["rendered"] or date.min, r["obj"].pk),
+              reverse=not cultures_only)   # même échantillon : par date de rendu
     return rows, lib
 
 

@@ -417,8 +417,11 @@ reconnue).
   2. *Examens* : projet / étude / cas, analyses demandées (codes de la bibliothèque), conformité. Une fois
      l'étude choisie, le champ *Cas* suit la configuration de l'étude : liste des cas spécifiques, tous les cas du
      projet, zone de saisie libre, ou aucun cas.
-- **Validation** : résultats triés par date de rendu, les plus récents en haut (date de validation, sinon date du
-  résultat ; une culture en cours n'en a pas et reste en bas) ; un onglet par test — GeneXpert MTB/RIF Ultra, GeneXpert XDR, NPOC (Pluslife), Microscopie,
+- **Tri des tables** : échantillons, résultats d'analyse et Validation sont triés par N° d'échantillon (année puis
+  numéro), les plus récents en haut ; exception : les cultures (LJ / MGIT) affichent les plus anciens en premier.
+- **Fiche paillasse** : microscopie en *résultat qualitatif* (Positif / Négatif) et *quantification BAAR*
+  (0, nombre exact pour les rares BAAR, 1+, 2+, 3+).
+- **Validation** : résultats triés par N° d'échantillon (voir *Tri des tables*), date de rendu affichée et filtrable ; un onglet par test — GeneXpert MTB/RIF Ultra, GeneXpert XDR, NPOC (Pluslife), Microscopie,
   Culture LJ, Culture MGIT, Antibiogramme, QuantiFERON-TB (+ PCR, LPA… s'il y en a) ; filtres statut (à valider /
   validés / tous), dates, projet, recherche ; validation en lot avec commentaire par résultat ; bouton **Exporter (CSV)**
   — table globale ou du test sélectionné, avec les filtres appliqués (UTF-8, séparateur « ; », s'ouvre dans Excel). Les résultats sont présentés en **codes de la bibliothèque** (survol = signification,
@@ -438,7 +441,7 @@ reconnue).
 - **3c Microscopie** : saisie Ziehl-Neelsen / fluorescence avec cotation.
 - **3d Culture LJ** :
   - *En étuve* : cultures et tubes en étuve, âge, étape, LPA à faire, retraitements ;
-  - *Ensemencement* : ensemencement en lot des échantillons (nombre de tubes : 1 ou 2) et des retraitements.
+  - *Ensemencement* : ensemencement en lot des échantillons (nombre de tubes : 1 ou 2, lot LJ, ensemencé par) et des retraitements.
     La date d'ensemencement est la date de mise en étuve ; pour une culture contaminée ré-ensemencée, c'est aussi
     la date de retraitement (affichée sur la fiche de la culture d'origine) ;
   - *Lecture étuve* (hebdomadaire) : boutons d'affichage — toutes les cultures, 90 jours et plus à la date de lecture,
@@ -448,7 +451,7 @@ reconnue).
     > 90 j sans pousse → négative ; pousse + test SD positif → CMTB ; pousse + SD négatif → non CMTB / LPA ;
     2 tubes contaminés → à retraiter ; 1 tube contaminé → tube jeté, l'autre reste ;
   - *Fiches de lecture* : historique ; **une fiche par lecture** au format officiel MYC-FIC-008/02 (fiche paillasse
-    sortie cultures sur milieu solide LJ, 24 lignes par page), avec une ligne par culture lue. Elle se remplit dans
+    sortie cultures sur milieu solide LJ, 24 lignes par page), avec une ligne par **sortie positive ou négative** de la lecture. Elle se remplit dans
     *Lecture étuve* : bouton fiche de chaque ligne, ouvert automatiquement en cas de pousse — colonies (0, nombre exact,
     100, 200, 300), morphologie (E, d, R, s), pigment, aspect BAAR, SD MPT64 C et T (+ ou −), conclusion (CMTB ou
     Atypique), CJ LJ / Pyr. Le temps de croissance est calculé ; une culture négative reçoit 0 colonie ; un contrôle SD
@@ -492,13 +495,14 @@ reste possible, avec ou sans run.
 
 ### Saisie d'un résultat de culture (LJ et MGIT)
 Le formulaire est organisé en sections : **1 — Culture** (échantillon, milieu, décontamination, date d'ensemencement,
-nombre de tubes, étuve) ; **2 — Résultat** (date de sortie, résultat, durée d'incubation calculée ; pour une culture
-positive : date de positivité obligatoire et délai de positivité calculé) ; **3 — Identification** (méthode — Test SD
-(MPT64) par défaut —, date d'identification, identification) ; **4 — Rendu** (date de rendu, réalisé par) ;
-commentaires. Cotation LJ, colonies et test SD sont saisis par la lecture d'étuve.
+nombre de tubes, étuve, lot LJ, ensemencé par) ; **2 — Résultat** (date de sortie, résultat, durée d'incubation
+calculée ; pour une culture positive : date de positivité obligatoire, délai de positivité calculé et, en LJ, cotation
+et nombre de colonies) ; **3 — Identification** (méthode — Test SD (MPT64) par défaut —, date d'identification,
+résultat Positif / Négatif / Invalide, identification — CMTB, MNT…) ; **4 — Rendu** (date de rendu, réalisé par) ;
+commentaires. La lecture d'étuve renseigne aussi la cotation, les colonies et le test SD.
 
 ### Culture MGIT : formulaire et sortie culture
-- **Formulaire** (milieu MGIT) : pas de tubes, de cotation LJ ni de nombre de colonies ; « **Date de sortie culture** » ;
+- **Formulaire** (milieu MGIT) : pas de lot LJ, de cotation ni de nombre de colonies ; « **Date de sortie culture** » ;
   **durée d'incubation** (sortie − ensemencement) et **délai de positivité** (pousse détectée − ensemencement)
   calculés automatiquement.
 - **Sortie culture** (onglet de Culture MGIT, comme la lecture d'étuve LJ) : liste des cultures MGIT en cours avec
@@ -811,6 +815,8 @@ L'export JSON de l'ancien LIMS (fiches patients) est importé par :
 | 01/12/2026 | Annulation d'une validation (motif obligatoire, tracée) ; plusieurs études par échantillon (cases à cocher à l'enregistrement) |
 | 01/12/2026 | Enregistrement : sexe obligatoire, région d'après le CDT, champ « Forme » (pulmonaire / extra-pulmonaire) ; date de rendu dans chaque saisie de résultat |
 | 01/12/2026 | Formulaire de résultat de culture (LJ / MGIT) en sections : Culture, Résultat (positivité), Identification (Test SD par défaut), Rendu ; délai de positivité depuis la date de positivité |
+| 09/12/2026 | Fiche paillasse : résultat microscopie qualitatif (Positif / Négatif) et quantification BAAR (0, nombre exact, 1+, 2+, 3+), date de manipulation retirée ; tables triées par N° d'échantillon (plus récents en haut, cultures : plus anciens en premier) |
+| 09/12/2026 | Fiche de lecture étuve limitée aux sorties positives et négatives ; culture LJ : lot LJ, ensemencé par, cotation et nombre de colonies (positive), résultat d'identification Positif / Négatif / Invalide ; « CMTB » remplace « Complexe M. tuberculosis » |
 
 ---
 

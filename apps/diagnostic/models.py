@@ -118,6 +118,20 @@ class Microscopy(TestResult):
     def __str__(self):
         return f"Microscopie {self.get_method_display()} — {self.sample.code}"
 
+    @property
+    def qualitative(self):
+        """Résultat qualitatif : Positif / Négatif (ou Non interprétable)."""
+        return {"NEG": "Négatif", "NA": "Non interprétable"}.get(self.grade, "Positif" if self.grade else "")
+
+    @property
+    def quantification(self):
+        """Quantification BAAR : 0, nombre exact (rares BAAR), 1+, 2+ ou 3+."""
+        if self.grade == "NEG":
+            return "0"
+        if self.grade == "SCANTY":
+            return str(self.afb_count) if self.afb_count else "Rares BAAR"
+        return "" if self.grade == "NA" else self.grade
+
 
 class Culture(TestResult):
     url_base = "diagnostic:culture"
@@ -135,7 +149,7 @@ class Culture(TestResult):
                  ("2+", "2+ (100–200)"), ("3+", "3+ (> 200)")]
     IDS = [
         ("", "—"),
-        ("MTBC", "Complexe M. tuberculosis"),
+        ("MTBC", "CMTB"),
         ("NTM", "Mycobactérie non tuberculeuse (MNT)"),
         ("NON_MTBC", "Non CMTB — identification LPA en attente"),
         ("MIXED", "Mixte MTBC + MNT"),
@@ -146,6 +160,9 @@ class Culture(TestResult):
     tube_count = models.PositiveSmallIntegerField("nombre de tubes", choices=TUBE_COUNTS, default=2)
     tube_number = models.CharField("code-barres du tube (automate MGIT)", max_length=30, blank=True, editable=False)
     decontamination = models.CharField("décontamination", max_length=8, choices=DECONTAMINATION, default="NALC")
+    lj_lot = models.CharField("lot LJ", max_length=40, blank=True, help_text="N° de lot des tubes LJ")
+    inoculated_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="ensemencé par", on_delete=models.SET_NULL,
+                                      null=True, blank=True, related_name="+")
     inoculated_on = models.DateField("date d'ensemencement (mise en étuve)")
     result = models.CharField("résultat", max_length=12, choices=RESULTS, default="PENDING")
     result_date = models.DateField("date du résultat", null=True, blank=True,
@@ -160,7 +177,7 @@ class Culture(TestResult):
     id_method = models.CharField("méthode d'identification", max_length=60, blank=True,
                                  help_text="Ex. MPT64 (TBc ID), Hain CM/AS")
     # Suivi en étuve (LJ)
-    SD_RESULTS = [("", "—"), ("POS", "Positif (CMTB)"), ("NEG", "Négatif (non CMTB)")]
+    SD_RESULTS = [("", "—"), ("POS", "Positif"), ("NEG", "Négatif"), ("INV", "Invalide")]
     RETREAT = [("", "—"), ("TO_RETREAT", "À retraiter"), ("RETREATED", "Retraité")]
     incubator = models.ForeignKey("quality.Equipment", verbose_name="étuve", on_delete=models.SET_NULL,
                                   null=True, blank=True, related_name="cultures",
