@@ -804,8 +804,8 @@ class PaillasseEtTriTests(TestCase):
             self.assertEqual((m.qualitative, m.quantification), (qual, quant))
         Microscopy.objects.create(sample=s, grade="SCANTY", afb_count=7)
         sheet = self.client.get(reverse("core:bench_sheet", args=[s.pk])).content.decode()
-        self.assertIn("Résultat microscopie : <b>Positif</b>", sheet)
-        self.assertIn("Quantification BAAR : <b>7</b>", sheet)
+        self.assertIn("Résultat microscopie : <b class=\"res-pos\">Positif</b>", sheet)
+        self.assertIn("Quantification BAAR : <b class=\"res-pos\">7</b>", sheet)
         self.assertNotIn("Date Manipulation", sheet)
 
     def test_tables_sorted_by_sample_code(self):
@@ -825,3 +825,28 @@ class PaillasseEtTriTests(TestCase):
         self.assertEqual([o.sample.code for o in cult], codes)                            # cultures : plus anciennes d'abord
         rows = self.client.get(reverse("core:validation") + "?analyse=microscopy").context["rows"]
         self.assertEqual([r["obj"].sample.code for r in rows], codes[::-1])
+
+    def test_bench_sheet_colors(self):
+        from apps.diagnostic.models import Culture, Microscopy
+        s = Sample.objects.create(requested_analyses=[])
+        Microscopy.objects.create(sample=s, grade="2+")
+        Culture.objects.create(sample=s, medium="LJ", inoculated_on="2026-09-01", result="NEGATIVE")
+        GeneXpertTest.objects.create(sample=s, assay="ULTRA", mtb_result="LOW", rif_result="NOT_DETECTED")
+        sheet = self.client.get(reverse("core:bench_sheet", args=[s.pk])).content.decode()
+        self.assertIn('<b class="res-pos">Positif</b>', sheet)                 # positif : rouge
+        self.assertIn('<b class="res-pos">2+</b>', sheet)
+        self.assertIn('<b class="res-neg">Négative</b>', sheet)                # négatif : vert
+        self.assertIn('class="res-pos">Détecté (Faible)', sheet)
+        self.assertIn('class="res-neg">Non détectée (Sensible)', sheet)
+
+    def test_bench_sheet_invalid_blue_and_resistance(self):
+        from apps.diagnostic.models import DST, Culture, NPOCTest
+        s = Sample.objects.create(requested_analyses=[])
+        c = Culture.objects.create(sample=s, medium="LJ", inoculated_on="2026-09-01", result="CONTAMINATED")
+        NPOCTest.objects.create(sample=s, mtb_result="INVALID")
+        DST.objects.create(sample=s, culture=c, panel="FIRST", results={"INH": "R", "RIF": "S", "EMB": "I"})
+        sheet = self.client.get(reverse("core:bench_sheet", args=[s.pk])).content.decode()
+        self.assertIn('<b class="res-inv">Contaminée</b>', sheet)               # invalide / contaminé : bleu
+        self.assertIn('class="res-inv">Invalide', sheet)
+        for cls in ("on res-pos", "on res-neg", "on res-inv"):                   # résistant, sensible, indéterminé
+            self.assertIn(f'class="chk {cls}"', sheet)

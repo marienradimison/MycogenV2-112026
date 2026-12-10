@@ -156,6 +156,16 @@ def positive(value):
     return ""
 
 
+INVALID_RESULTS = ("INVALID", "ERROR", "NO_RESULT", "INDETERMINATE", "IND", "INV", "CONTAMINATED")
+
+
+@register.filter
+def res_color(value):
+    """Fiche paillasse : positif / résistant en rouge, négatif / sensible en vert ; invalide, erreur, indéterminé
+    ou contaminé en bleu."""
+    return positive(value) or ("res-inv" if value in INVALID_RESULTS else "")
+
+
 @register.filter
 def ago(value):
     """« à l'instant », « il y a 5 minutes », puis la date au-delà d'une semaine."""

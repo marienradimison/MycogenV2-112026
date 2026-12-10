@@ -420,7 +420,9 @@ reconnue).
 - **Tri des tables** : échantillons, résultats d'analyse et Validation sont triés par N° d'échantillon (année puis
   numéro), les plus récents en haut ; exception : les cultures (LJ / MGIT) affichent les plus anciens en premier.
 - **Fiche paillasse** : microscopie en *résultat qualitatif* (Positif / Négatif) et *quantification BAAR*
-  (0, nombre exact pour les rares BAAR, 1+, 2+, 3+).
+  (0, nombre exact pour les rares BAAR, 1+, 2+, 3+) ; résultats **positifs / résistants en rouge**,
+  **négatifs / sensibles en vert**, **invalides, indéterminés, en erreur ou contaminés en bleu** (antibiogramme et
+  GeneXpert XDR : case cochée en couleur).
 - **Validation** : résultats triés par N° d'échantillon (voir *Tri des tables*), date de rendu affichée et filtrable ; un onglet par test — GeneXpert MTB/RIF Ultra, GeneXpert XDR, NPOC (Pluslife), Microscopie,
   Culture LJ, Culture MGIT, Antibiogramme, QuantiFERON-TB (+ PCR, LPA… s'il y en a) ; filtres statut (à valider /
   validés / tous), dates, projet, recherche ; validation en lot avec commentaire par résultat ; bouton **Exporter (CSV)**
@@ -817,6 +819,7 @@ L'export JSON de l'ancien LIMS (fiches patients) est importé par :
 | 01/12/2026 | Formulaire de résultat de culture (LJ / MGIT) en sections : Culture, Résultat (positivité), Identification (Test SD par défaut), Rendu ; délai de positivité depuis la date de positivité |
 | 09/12/2026 | Fiche paillasse : résultat microscopie qualitatif (Positif / Négatif) et quantification BAAR (0, nombre exact, 1+, 2+, 3+), date de manipulation retirée ; tables triées par N° d'échantillon (plus récents en haut, cultures : plus anciens en premier) |
 | 09/12/2026 | Fiche de lecture étuve limitée aux sorties positives et négatives ; culture LJ : lot LJ, ensemencé par, cotation et nombre de colonies (positive), résultat d'identification Positif / Négatif / Invalide ; « CMTB » remplace « Complexe M. tuberculosis » |
+| 10/12/2026 | Fiche paillasse : positif / résistant en rouge, négatif / sensible en vert, invalide / indéterminé / erreur / contaminé en bleu |
 
 ---
 
