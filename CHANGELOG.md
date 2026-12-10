@@ -40,6 +40,22 @@ des inventaires pour les rôles SL et MB).
 
 ---
 
+## 2026-12-10 — Fiche paillasse : résultats en couleur (positif / négatif / invalide, résistant / sensible)
+
+Pas de migration.
+
+### Modifié
+
+- **Fiche paillasse** : résultats positifs en rouge, négatifs en vert (mêmes couleurs que le compte rendu) —
+  microscopie (résultat et quantification), GeneXpert MTB/RIF (détection MTB, résistance RIF), GeneXpert XDR
+  (détection MTB), culture, NPOC, QuantiFERON ; résultats invalides, indéterminés, en erreur ou contaminés en bleu.
+- Antibiogramme et GeneXpert XDR : case cochée en rouge pour **Résistant**, en vert pour **Sensible**, en bleu pour
+  Indéterminé. Le compte rendu garde ses couleurs.
+  *Fichiers : `templates/documents/bench_sheet.html`, `apps/core/templatetags/lims.py` (filtre res_color),
+  `static/css/print.css`*
+
+---
+
 ## 2026-12-09 — Fiche paillasse : microscopie qualitative et quantification ; tri par N° d'échantillon ; culture LJ
 
 Migration : `diagnostic.0020_culture_lot_ensemence_identification` (champs « Lot LJ » et « Ensemencé par »,

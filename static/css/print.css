@@ -77,6 +77,8 @@ table.results th { text-align: left; font-size: 7.6pt; text-transform: uppercase
 table.results td { padding: 5px 4px; border-bottom: 1px solid #e2e2e2; vertical-align: top; }
 .res-pos { color: #b4231b; font-weight: 800; }
 .res-neg { color: #1c6b30; font-weight: 700; }
+.res-inv { color: #1f5fbf; font-weight: 700; }
+.chk.on.res-pos, .chk.on.res-neg, .chk.on.res-inv { border-color: currentColor; border-width: 1.6px; }
 .pending-list { font-size: 8.6pt; color: #555; }
 .doc-foot { margin-top: 14px; font-size: 7.4pt; color: #666; border-top: 1px solid #ccc; padding-top: 5px; display: flex; justify-content: space-between; }
 
