@@ -93,6 +93,30 @@ class NPOCTest(TestResult):
         return f"{self.get_assay_display()} — {self.sample.code}"
 
 
+class LAMTest(TestResult):
+    """Test LAM : test rapide (lipoarabinomannane), lecture 20 minutes après le dépôt."""
+
+    url_base = "diagnostic:lam"
+
+    CONTROLS = [("VALID", "Valide"), ("INVALID", "Invalide")]
+    RESULTS = [("NEG", "Négatif"), ("POS", "Positif"), ("INV", "Invalide")]
+    READING_MINUTES = 20
+    control = models.CharField("contrôle", max_length=7, choices=CONTROLS)
+    result = models.CharField("résultat", max_length=3, choices=RESULTS)
+
+    class Meta(TestResult.Meta):
+        verbose_name = "test LAM"
+        verbose_name_plural = "tests LAM"
+
+    def __str__(self):
+        return f"Test LAM — {self.sample.code}"
+
+    def save(self, *args, **kwargs):
+        if self.control == "INVALID":   # contrôle invalide : résultat invalide
+            self.result = "INV"
+        super().save(*args, **kwargs)
+
+
 class Microscopy(TestResult):
     url_base = "diagnostic:microscopy"
 

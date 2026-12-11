@@ -25,7 +25,8 @@ IDENT = {"MTBC": "CMTB", "NTM": "MNT", "NON_MTBC": "NON CMTB", "MIXED": "MIXTE C
          "NON_MYCO": "NON MYCOBACTERIE"}
 DST_RS = {"R": "RESISTANT", "S": "SENSIBLE", "I": "INDETERMINE", "NF": "NON FAIT", "NA": NA}
 POS_NEG = {"POS": "POSITIF", "NEG": "NEGATIF", "IND": "INDETERMINE",
-           "DETECTED": "POSITIF", "NOT_DETECTED": "NEGATIF", "INVALID": "INDETERMINE", "ERROR": "INDETERMINE"}
+           "DETECTED": "POSITIF", "NOT_DETECTED": "NEGATIF", "INVALID": "INDETERMINE", "ERROR": "INDETERMINE",
+           "INV": "INDETERMINE"}
 
 
 def upper(text):
@@ -113,6 +114,10 @@ def npoc(r):
     return [day(r.test_date), POS_NEG.get(r.mtb_result, NA), num(r.signal_value), rendered(r)]
 
 
+def lam(r):
+    return [day(r.test_date), POS_NEG.get(r.result, NA), upper(r.get_control_display()), rendered(r)]
+
+
 def qft(r):
     return [day(r.test_date), POS_NEG.get(r.interpretation, NA), num(r.nil), num(r.tb1), num(r.tb2),
             num(r.mitogen), rendered(r)]
@@ -146,6 +151,7 @@ def columns():
         ("DST-MGIT", ["Date DST-MGIT", "Groupe DST-MGIT"] + [f"DST-MGIT-{d}" for d in drugs]
          + ["Date rendu DST-MGIT"], "dst", {"method": "MGIT"}, dst(drugs)),
         ("NPOC", ["Date NPOC", "NPOC", "Signal NPOC (Tt/Ct)", "Date rendu NPOC"], "npoc", {}, npoc),
+        ("LAM", ["Date LAM", "LAM", "Contrôle LAM", "Date rendu LAM"], "lam", {}, lam),
         ("QFT", ["Date QFT", "QFT", "QFT-Nil", "QFT-TB1", "QFT-TB2", "QFT-Mitogène", "Date rendu QFT"],
          "qft", {}, qft),
         ("WGS", ["Date WGS", "Lignée", "Sous-lignée", "Profil de résistance WGS", "Mutations de résistance",
@@ -176,7 +182,7 @@ def sample_values(s):
 
 def export_samples(qs):
     from apps.bioinfo.models import Analysis
-    from apps.diagnostic.models import DST, Culture, GeneXpertTest, Microscopy, NPOCTest, Quantiferon
+    from apps.diagnostic.models import DST, Culture, GeneXpertTest, LAMTest, Microscopy, NPOCTest, Quantiferon
 
     qs = qs.select_related("patient", "facility", "project", "study", "case").prefetch_related("studies")
     sources = {
@@ -185,6 +191,7 @@ def export_samples(qs):
         "culture": Culture.objects.order_by("-inoculated_on", "-id"),
         "dst": DST.objects.order_by("-test_date", "-id"),
         "npoc": NPOCTest.objects.order_by("-test_date", "-id"),
+        "lam": LAMTest.objects.order_by("-test_date", "-id"),
         "qft": Quantiferon.objects.order_by("-test_date", "-id"),
         "wgs": Analysis.objects.order_by("-run_date", "-id"),
     }

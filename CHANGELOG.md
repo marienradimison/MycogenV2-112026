@@ -40,6 +40,25 @@ des inventaires pour les rôles SL et MB).
 
 ---
 
+## 2026-12-11 — Nouvelle analyse : Test LAM
+
+Migrations : `core.0031_test_lam` (famille « Test LAM » et code `LAM` dans la bibliothèque, proposé à
+l'enregistrement), `diagnostic.0021_test_lam`. Après mise à jour : `migrate` puis `init_mycogen`
+(permissions du nouveau test pour les rôles).
+
+### Ajouté
+
+- **Test LAM** (test rapide, lecture 20 minutes après le dépôt) : Analyses TB → Test LAM. Saisie : échantillon,
+  date d'analyse, contrôle (Valide / Invalide), résultat (Négatif / Positif / Invalide), date de rendu, réalisé par,
+  commentaire. Un contrôle invalide impose le résultat « Invalide ».
+- Intégré partout : analyses demandées à l'enregistrement, fiche de l'échantillon, Validation (onglet « Test LAM »),
+  tableau de bord (résultats à valider), fiche paillasse (section 4B, en couleur), compte rendu, export CSV des
+  échantillons (Date LAM, LAM, Contrôle LAM, Date rendu LAM). Permissions : celles des autres analyses TB.
+  *Fichiers : `apps/diagnostic/models.py` (LAMTest), `apps/diagnostic/views.py` (LAMForm, Crud), `apps/core/*`
+  (analyses, menu, validation, export, documents), `templates/documents/bench_sheet.html`, `result_report.html`*
+
+---
+
 ## 2026-12-10 — Fiche paillasse : résultats en couleur (positif / négatif / invalide, résistant / sensible)
 
 Pas de migration.

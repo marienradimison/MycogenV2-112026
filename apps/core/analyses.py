@@ -4,7 +4,7 @@ from django.urls import reverse
 
 def families():
     """famille -> (modèle, champ de méthode, préfixe d'URL, valeurs initiales fixes)."""
-    from apps.diagnostic.models import DST, Culture, GeneXpertTest, Microscopy, NPOCTest, Quantiferon
+    from apps.diagnostic.models import DST, Culture, GeneXpertTest, LAMTest, Microscopy, NPOCTest, Quantiferon
     from apps.research.models import SequencingLibrary
 
     return {
@@ -14,6 +14,7 @@ def families():
         "CULTURE": (Culture, "medium", "diagnostic:culture", {}),
         "DST": (DST, "method", "diagnostic:dst", {}),
         "NPOC": (NPOCTest, None, "diagnostic:npoc", {}),
+        "LAM": (LAMTest, None, "diagnostic:lam", {}),
         "QFT": (Quantiferon, None, "diagnostic:quantiferon", {}),
         "WGS": (SequencingLibrary, None, "research:library", {}),
     }

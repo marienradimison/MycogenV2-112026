@@ -54,7 +54,7 @@ def bench_sheet(request, pk):
     xdr = first(a, "XPERT_XDR")
     ctx.update({
         "micro": first(a, "MICROSCOPY"), "xpert": first(a, "XPERT_ULTRA"), "xdr": xdr, "culture": culture,
-        "culture_end": end, "culture_end_expected": end_expected, "npoc": first(a, "NPOC"), "qft": first(a, "QFT"),
+        "culture_end": end, "culture_end_expected": end_expected, "npoc": first(a, "NPOC"), "lam": first(a, "LAM"), "qft": first(a, "QFT"),
         "dsts": [r for x in a if x["kind"] == "DST" for r in x["results"]],
         "first_line_drugs": [f"{n} ({d})" for d, n in DST.DRUGS if d in DST.PANEL_DRUGS["FIRST"]],
         "requested": requested,

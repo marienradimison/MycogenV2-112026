@@ -21,6 +21,8 @@ MODULES = [
          "Suivi en temps réel et tests RIF Ultra / XDR", "/diagnostic/genexpert/"),
         ("diagnostic:npoc_live", "bi-lightning-charge", "NPOC (Pluslife)", "diagnostic.view_npoctest",
          "Suivi en temps réel et tests NPOC", "/diagnostic/npoc/"),
+        ("diagnostic:lam_list", "bi-droplet-half", "Test LAM", "diagnostic.view_lamtest",
+         "Test rapide LAM : lecture 20 minutes après le dépôt", None),
         ("diagnostic:microscopy_list", "bi-eye", "Microscopie", "diagnostic.view_microscopy",
          "Ziehl-Neelsen et fluorescence", None),
         ("diagnostic:lj_home", "bi-thermometer-sun", "Culture LJ", "diagnostic.view_culture",

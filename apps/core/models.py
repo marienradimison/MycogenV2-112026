@@ -168,7 +168,7 @@ class AnalysisCode(LimsModel):
     KINDS = [
         ("XPERT_ULTRA", "GeneXpert MTB/RIF Ultra"), ("XPERT_XDR", "GeneXpert XDR"),
         ("MICROSCOPY", "Microscopie"), ("CULTURE", "Culture"), ("DST", "Antibiogramme"),
-        ("NPOC", "NPOC"), ("QFT", "QuantiFERON-TB"), ("WGS", "Séquençage"), ("OTHER", "Autre"),
+        ("NPOC", "NPOC"), ("LAM", "Test LAM"), ("QFT", "QuantiFERON-TB"), ("WGS", "Séquençage"), ("OTHER", "Autre"),
     ]
     METHODS = [("", "—"), ("FM", "Fluorescence"), ("ZN", "Ziehl-Neelsen"), ("LJ", "LJ"), ("MGIT", "MGIT")]
 
@@ -235,6 +235,8 @@ def result_kind(obj):
         return "DST", obj.method
     if name == "npoctest":
         return "NPOC", ""
+    if name == "lamtest":
+        return "LAM", ""
     if name == "quantiferon":
         return "QFT", ""
     if name in ("sequencinglibrary", "analysis"):

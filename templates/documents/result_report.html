@@ -59,6 +59,9 @@
     {% elif a.kind == 'NPOC' %}
       <tr><th>Date</th><th>Test</th><th>Résultat</th></tr>
       {% for r in rows %}<tr><td>{{ r.test_date|date:"d/m/Y" }}</td><td>{{ r.get_assay_display }}</td><td class="{{ r.mtb_result|positive }}">{{ r.get_mtb_result_display }}</td></tr>{% endfor %}
+    {% elif a.kind == 'LAM' %}
+      <tr><th>Date</th><th>Contrôle</th><th>Résultat</th></tr>
+      {% for r in rows %}<tr><td>{{ r.test_date|date:"d/m/Y" }}</td><td>{{ r.get_control_display }}</td><td class="{{ r.result|positive }}">{{ r.get_result_display }}</td></tr>{% endfor %}
     {% elif a.kind == 'QFT' %}
       <tr><th>Date</th><th>Nil</th><th>TB1 − Nil</th><th>TB2 − Nil</th><th>Mitogène − Nil</th><th>Interprétation</th></tr>
       {% for r in rows %}<tr><td>{{ r.test_date|date:"d/m/Y" }}</td><td>{{ r.nil }}</td><td>{{ r.tb1_minus_nil }}</td><td>{{ r.tb2_minus_nil }}</td><td>{{ r.mitogen_minus_nil }}</td>

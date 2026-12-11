@@ -440,6 +440,10 @@ reconnue).
 - **3a GeneXpert** : onglet *Suivi en temps réel* (appareils connectés, tests en cours avec barre de progression,
   derniers résultats, actualisation toutes les 15 s) et onglet *Tests réalisés* (RIF Ultra et XDR).
 - **3b NPOC (Pluslife)** : même organisation que GeneXpert.
+- **Test LAM** : test rapide, lecture **20 minutes** après le dépôt. Saisie : échantillon, date d'analyse,
+  contrôle (Valide / Invalide), résultat (Négatif / Positif / Invalide), date de rendu, réalisé par, commentaire ;
+  un contrôle invalide impose le résultat « Invalide ». Code `LAM` à l'enregistrement ; onglet « Test LAM » de la
+  Validation ; section 4B de la fiche paillasse ; colonnes LAM de l'export CSV.
 - **3c Microscopie** : saisie Ziehl-Neelsen / fluorescence avec cotation.
 - **3d Culture LJ** :
   - *En étuve* : cultures et tubes en étuve, âge, étape, LPA à faire, retraitements ;
@@ -820,6 +824,7 @@ L'export JSON de l'ancien LIMS (fiches patients) est importé par :
 | 09/12/2026 | Fiche paillasse : résultat microscopie qualitatif (Positif / Négatif) et quantification BAAR (0, nombre exact, 1+, 2+, 3+), date de manipulation retirée ; tables triées par N° d'échantillon (plus récents en haut, cultures : plus anciens en premier) |
 | 09/12/2026 | Fiche de lecture étuve limitée aux sorties positives et négatives ; culture LJ : lot LJ, ensemencé par, cotation et nombre de colonies (positive), résultat d'identification Positif / Négatif / Invalide ; « CMTB » remplace « Complexe M. tuberculosis » |
 | 10/12/2026 | Fiche paillasse : positif / résistant en rouge, négatif / sensible en vert, invalide / indéterminé / erreur / contaminé en bleu |
+| 11/12/2026 | Nouvelle analyse : Test LAM (test rapide, lecture à 20 min) — saisie, validation, fiche paillasse, compte rendu, export |
 
 ---
 
