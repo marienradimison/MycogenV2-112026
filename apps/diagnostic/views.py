@@ -5,7 +5,7 @@ from apps.core.forms import LimsModelForm, lims_formfield
 
 from .live import tabs as live_tabs
 
-from .models import DST, Culture, GeneXpertTest, Microscopy, NPOCTest
+from .models import DST, Culture, GeneXpertTest, LAMTest, Microscopy, NPOCTest
 from .mgit import mgit_tabs
 from .qft_views import CRUDS as QFT_CRUDS
 
@@ -107,6 +107,30 @@ class CultureForm(LimsModelForm):
         return data
 
 
+class LAMForm(LimsModelForm):
+    """Test LAM : lecture 20 minutes après le dépôt ; contrôle invalide → résultat invalide."""
+
+    class Meta:
+        model = LAMTest
+        fields = ["sample", "test_date", "control", "result", "report_date", "performed_by", "comment"]
+        formfield_callback = lims_formfield
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["test_date"].label = "Date d'analyse"
+        self.fields["test_date"].help_text = f"Lecture {LAMTest.READING_MINUTES} minutes après le dépôt"
+        self.fields["control"].label = "Contrôle"
+        self.fields["result"].label = "Résultat"
+
+    def clean(self):
+        data = super().clean()
+        if data.get("control") == "INVALID":
+            if data.get("result") not in (None, "", "INV"):
+                self.add_error("result", "Contrôle invalide : le résultat est « Invalide ».")
+            data["result"] = "INV"
+        return data
+
+
 class DSTForm(LimsModelForm):
     """Antibiogramme par groupe : un résultat (R / S / I / NF / NA) par antibiotique du groupe choisi."""
 
@@ -194,6 +218,17 @@ CRUDS = [
         list_filter=["mtb_result", "result_status"],
         icon="bi-lightning-charge",
         list_tabs=lambda: live_tabs("npoc", "list"),
+    ),
+    Crud(
+        LAMTest, "lam",
+        fields=LAMForm.Meta.fields,
+        form_class=LAMForm,
+        list_display=["sample", "sample__patient", "test_date", "control", "result", "report_date",
+                      "result_status"],
+        search_fields=SEARCH,
+        list_filter=["control", "result", "result_status"],
+        date_filters=["test_date"],
+        icon="bi-droplet-half",
     ),
     Crud(
         Microscopy, "microscopy",

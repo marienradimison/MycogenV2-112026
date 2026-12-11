@@ -132,6 +132,22 @@
 </div>
 {% endif %}
 
+{% if lam or 'LAM' in requested %}
+<div class="box">
+  <h3>4B. TEST LAM <span class="kind">TEST RAPIDE · LECTURE À 20 MIN</span></h3>
+  <div class="split">
+    <div>
+      <p class="field">Date d'analyse : {% if lam %}<b>{{ lam.test_date|date:"d/m/Y" }}</b>{% else %}<span class="line"></span>{% endif %}</p>
+      <p class="field">Contrôle : {% if lam %}<b class="{% if lam.control == 'INVALID' %}res-inv{% endif %}">{{ lam.get_control_display }}</b>{% else %}<span class="line short"></span>{% endif %}</p>
+    </div>
+    <div class="subbox">
+      <p class="field" style="margin:0">Résultat : {% if lam %}<b class="{{ lam.result|res_color }}">{{ lam.get_result_display }}</b>{% else %}<span class="line"></span>{% endif %}</p>
+    </div>
+  </div>
+  {% include "documents/_validation.html" with r=lam %}
+</div>
+{% endif %}
+
 {% if dsts or 'DST' in requested %}
 <div class="box">
   <h3>5. ANTIBIOGRAMME PHÉNOTYPIQUE <span class="kind">DST</span></h3>

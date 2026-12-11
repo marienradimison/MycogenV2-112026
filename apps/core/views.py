@@ -87,7 +87,7 @@ def sample_context(obj, request):
     analyses = sample_analyses(obj, request.user)
     for a in analyses:
         a["rows"] = [{"obj": r, "summary": summarize(r)} for r in a["results"]]
-    shown = {"genexperttest", "microscopy", "culture", "dst", "npoctest", "quantiferon"}
+    shown = {"genexperttest", "microscopy", "culture", "dst", "npoctest", "lamtest", "quantiferon"}
     return {"analyses": analyses, "patient": obj.patient,
             "other_related": [t for t in related_tables(obj, request.user)
                               if t["crud"].model._meta.model_name not in shown and t["rows"]]}
@@ -117,7 +117,7 @@ sample_crud = Crud(
 
 @login_required
 def dashboard(request):
-    from apps.diagnostic.models import DST, Culture, GeneXpertTest, Microscopy, NPOCTest, Quantiferon
+    from apps.diagnostic.models import DST, Culture, GeneXpertTest, LAMTest, Microscopy, NPOCTest, Quantiferon
     from apps.feed import news
 
     from .validation import with_results
@@ -142,7 +142,7 @@ def dashboard(request):
         .values_list("received_at__date").annotate(n=Count("id")).values_list("received_at__date", "n")
     )
     pending = []
-    for model in (GeneXpertTest, NPOCTest, Microscopy, Culture, DST, Quantiferon):
+    for model in (GeneXpertTest, NPOCTest, LAMTest, Microscopy, Culture, DST, Quantiferon):
         n = with_results(model.objects.filter(result_status="DRAFT")).count()   # cultures en étuve exclues
         if n:
             pending.append((REGISTRY[model], n))

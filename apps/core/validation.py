@@ -82,6 +82,7 @@ TABS = [
     ("gx-ultra", "GeneXpert MTB/RIF Ultra", "genexpert", {"assay": "ULTRA"}),
     ("gx-xdr", "GeneXpert XDR", "genexpert", {"assay": "XDR"}),
     ("npoc", "NPOC (Pluslife)", "npoc", {}),
+    ("lam", "Test LAM", "lam", {}),
     ("microscopy", "Microscopie", "microscopy", {}),
     ("culture-lj", "Culture LJ", "culture", {"medium": "LJ"}),
     ("culture-mgit", "Culture MGIT", "culture", {"medium": "MGIT"}),
@@ -291,6 +292,9 @@ def result_codes(obj, lib):
             chip("Négatif", "neg", obj.get_mtb_result_display())
         else:
             chip("Indéterminé", "alert", obj.get_mtb_result_display())
+    elif name == "lamtest":
+        chip(*{"POS": ("Positif", "pos"), "NEG": ("Négatif", "neg")}.get(obj.result, ("Invalide", "alert")),
+             f"Contrôle {obj.get_control_display().lower()}")
     elif name == "dst":
         for drug, _, value, _ in obj.drug_results:
             add_drug(drug, value)
@@ -319,6 +323,8 @@ def summarize(obj):
         return obj.get_mtb_result_display()
     if name == "quantiferon":
         return f"QFT : {obj.get_interpretation_display()}"
+    if name == "lamtest":
+        return f"LAM : {obj.get_result_display()} · contrôle {obj.get_control_display().lower()}"
     if name == "pcrassay":
         return f"{obj.run.get_assay_display()} · score {obj.score if obj.score is not None else '—'} · {obj.get_outcome_display()}"
     if name == "lpatest":
