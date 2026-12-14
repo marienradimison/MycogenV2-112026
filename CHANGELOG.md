@@ -40,6 +40,19 @@ des inventaires pour les rôles SL et MB).
 
 ---
 
+## 2026-12-14 — Fiche de résultats QuantiFERON sans mention de validation
+
+Pas de migration.
+
+### Modifié
+
+- **Fiche de résultats QuantiFERON** : l'encadré de validation (« Validé par … le … » et signature, ou « Résultat
+  non validé ») est retiré ; seule la mention « Test ELISA valide / NON VALIDE » reste. La validation du résultat
+  reste faite et affichée dans MYCOGEN (validation, fiche paillasse, compte rendu) ; l'option « résultats validés
+  seulement » du run est inchangée. *Fichier : `templates/documents/qft_sheet.html`*
+
+---
+
 ## 2026-12-14 — Échantillons : colonne « Patient », volume, précision ; SGQ : non-conformités
 
 Migration : `quality.0005_non_conformites`. Après mise à jour : `migrate` puis `init_mycogen` (droit de signaler

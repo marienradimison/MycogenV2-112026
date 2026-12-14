@@ -50,6 +50,9 @@ class QuantiferonGeneratorTests(TestCase):
         for text in ("Résultats QuantiFERONS", "Test ELISA valide", "RANAIVOSON FRANCOIS | 26-5483 | P-TASA-008", "0,86",
                      "&gt; 10#", "&gt; 10¶", "POSITIF", "Réussi", "4,000", "La valeur OD saisie est non numérique"):
             self.assertIn(text, sheet)
+        # la fiche de résultats QFT ne porte pas de mention de validation
+        for text in ("Validé par", "Résultat non validé", "qft-sign"):
+            self.assertNotIn(text, sheet)
         self.assertEqual(self.client.get(reverse("diagnostic:qftrun_sheets", args=[self.plate.pk])).status_code, 200)
         run_page = self.client.get(self.plate.get_absolute_url())
         self.assertContains(run_page, "Test ELISA valide")
