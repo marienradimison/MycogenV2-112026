@@ -8,7 +8,7 @@ from django.utils import timezone
 from apps.core.crud import Crud
 from apps.core.forms import LimsModelForm, lims_formfield
 
-from .models import SOON_DAYS, Equipment, QualityDocument, RoomAccess
+from .models import SOON_DAYS, Equipment, NonConformity, QualityDocument, RoomAccess
 
 
 class AccessForm(LimsModelForm):
@@ -34,6 +34,32 @@ class DocumentForm(LimsModelForm):
         self.fields["status"].choices = [c for c in QualityDocument.STATUS if c[0] in keep]
 
 
+class NonConformityForm(LimsModelForm):
+    """Signalement (tous les utilisateurs) ; le traitement (statut, causes, action corrective, clôture) n'apparaît
+    qu'à la modification, réservée à la qualité (SL, RQ/CQ, CDS)."""
+
+    REPORT_FIELDS = ["detected_on", "category", "severity", "title", "description", "sample", "equipment",
+                     "item_reference", "immediate_action", "attachment", "reported_by"]
+
+    class Meta:
+        model = NonConformity
+        fields = ["detected_on", "category", "severity", "title", "description", "sample", "equipment",
+                  "item_reference", "immediate_action", "attachment", "reported_by", *NonConformity.TREATMENT_FIELDS]
+        formfield_callback = lims_formfield
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.instance.pk:   # nouveau signalement : pas encore de traitement
+            for name in NonConformity.TREATMENT_FIELDS:
+                del self.fields[name]
+
+    def clean(self):
+        data = super().clean()
+        if data.get("status") == "CLOSED" and not (data.get("corrective_action") or "").strip():
+            self.add_error("corrective_action", "Indiquez l'action corrective avant de clôturer.")
+        return data
+
+
 def document_context(obj, request):
     from apps.core.signature import caption, signature_html
     return {
@@ -49,6 +75,18 @@ ROOM_LINKS = [("Accès aux salles", "quality:access_list", "bi-person-badge"), (
               ("Plan de masse", "core:floorplan", "bi-map")]
 
 CRUDS = [
+    Crud(
+        NonConformity, "nonconformity",
+        fields=NonConformityForm.Meta.fields,
+        form_class=NonConformityForm,
+        list_display=["code", "detected_on", "category", "severity", "title", "sample", "reported_by", "status",
+                      "due_on"],
+        search_fields=["code", "title", "description", "item_reference", "sample__code", "equipment__name",
+                       "reported_by__last_name", "reported_by__first_name", "reported_by__username"],
+        list_filter=["status", "category", "severity"],
+        date_filters=["detected_on"],
+        icon="bi-exclamation-triangle",
+    ),
     Crud(
         QualityDocument, "document",
         fields=DocumentForm.Meta.fields,

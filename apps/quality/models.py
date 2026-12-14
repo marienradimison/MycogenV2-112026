@@ -233,3 +233,82 @@ class QualityDocument(LimsModel):
     @property
     def review_state(self):
         return due_state(self.next_review) if self.status == "APPROVED" else None
+
+
+class NonConformity(LimsModel):
+    """Non-conformité signalée par un utilisateur (échantillon, matériel, procédure, réactif…), puis traitée par la
+    qualité : analyse des causes, action corrective, clôture."""
+
+    url_base = "quality:nonconformity"
+
+    CATEGORIES = [
+        ("SAMPLE", "Échantillon (prélèvement, transport, réception)"), ("EQUIPMENT", "Matériel / équipement"),
+        ("PROCEDURE", "Procédure / mode opératoire"), ("REAGENT", "Réactif / consommable"),
+        ("ENVIRONMENT", "Locaux / environnement"), ("SAFETY", "Hygiène et sécurité"),
+        ("DOCUMENT", "Documentation / enregistrement"), ("RESULT", "Résultat / compte rendu"),
+        ("IT", "Informatique (MYCOGEN, réseau)"), ("OTHER", "Autre"),
+    ]
+    SEVERITIES = [("MINOR", "Mineure"), ("MAJOR", "Majeure"), ("CRITICAL", "Critique")]
+    STATUS = [("OPEN", "Signalée"), ("IN_PROGRESS", "En traitement"), ("CLOSED", "Clôturée"),
+              ("REJECTED", "Non retenue")]
+    TREATMENT_FIELDS = ["status", "assigned_to", "root_cause", "corrective_action", "due_on", "closed_on",
+                        "closing_comment"]
+
+    code = models.CharField("n° de non-conformité", max_length=20, unique=True, blank=True, editable=False)
+    detected_on = models.DateField("date de constat", default=timezone.localdate)
+    category = models.CharField("catégorie", max_length=11, choices=CATEGORIES)
+    severity = models.CharField("gravité", max_length=8, choices=SEVERITIES, default="MINOR")
+    title = models.CharField("objet", max_length=200, help_text="Résumé en une ligne")
+    description = models.TextField("description", help_text="Ce qui a été constaté : quoi, où, quand, qui")
+    sample = models.ForeignKey("core.Sample", verbose_name="échantillon concerné", on_delete=models.SET_NULL,
+                               null=True, blank=True, related_name="nonconformities")
+    equipment = models.ForeignKey(Equipment, verbose_name="matériel concerné", on_delete=models.SET_NULL,
+                                  null=True, blank=True, related_name="nonconformities")
+    item_reference = models.CharField("réactif / document / lot concerné", max_length=120, blank=True,
+                                      help_text="Ex. kit Xpert lot 1234, SOP MYC-SOP-012")
+    immediate_action = models.TextField("action immédiate", blank=True,
+                                        help_text="Ce qui a été fait sur le moment (isolement, reprise, information…)")
+    attachment = models.FileField("pièce jointe", upload_to="quality/nonconformities/%Y/", blank=True,
+                                  help_text="Photo, document…")
+    reported_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="signalée par", on_delete=models.SET_NULL,
+                                    null=True, blank=True, related_name="reported_nonconformities")
+    # Traitement (qualité)
+    status = models.CharField("statut", max_length=11, choices=STATUS, default="OPEN")
+    assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="responsable du traitement",
+                                    on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="assigned_nonconformities")
+    root_cause = models.TextField("analyse des causes", blank=True)
+    corrective_action = models.TextField("action corrective / préventive", blank=True)
+    due_on = models.DateField("échéance", null=True, blank=True)
+    closed_on = models.DateField("date de clôture", null=True, blank=True)
+    closing_comment = models.TextField("vérification de l'efficacité / commentaire de clôture", blank=True)
+
+    class Meta:
+        verbose_name = "non-conformité"
+        verbose_name_plural = "non-conformités"
+        ordering = ["-detected_on", "-id"]
+
+    def __str__(self):
+        return f"{self.code} — {self.title}"
+
+    def save(self, *args, **kwargs):
+        from django.db import transaction
+
+        from apps.core.models import next_code
+        if self.status in ("CLOSED", "REJECTED") and not self.closed_on:
+            self.closed_on = timezone.localdate()
+        elif self.status in ("OPEN", "IN_PROGRESS"):
+            self.closed_on = None
+        if self.code:
+            return super().save(*args, **kwargs)
+        with transaction.atomic():   # n° NC-AA-NNNN attribué sous verrou
+            self.code = next_code(NonConformity, "code", f"NC-{timezone.localdate():%y}-", 4)
+            return super().save(*args, **kwargs)
+
+    @property
+    def is_open(self):
+        return self.status in ("OPEN", "IN_PROGRESS")
+
+    @property
+    def due_state(self):
+        return due_state(self.due_on) if self.is_open else None

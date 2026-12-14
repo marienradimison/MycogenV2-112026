@@ -91,4 +91,4 @@ class PermissionMatrixTests(TestCase):
         self.assertEqual(self.client.get(reverse("quality:document_list")).status_code, 200)
         self.assertEqual(self.client.get(reverse("quality:document_create")).status_code, 403)
         sgq = next(m for m in build_menu(self.users["STG"])[0] if m["key"] == "quality")
-        self.assertEqual([i["label"] for i in sgq["items"]], ["DQ — Documents qualité"])
+        self.assertEqual([i["label"] for i in sgq["items"]], ["DQ — Documents qualité", "Non-conformités"])   # documents + signalement des NC

@@ -86,6 +86,8 @@ MODULES = [
          lambda r: r.path.startswith(("/qualite/access/", "/room/", "/plan-de-masse/"))),
         ("quality:document_list", "bi-file-earmark-text", "DQ — Documents qualité", "quality.view_qualitydocument",
          "Manuels qualité, SOP, manuels clients, communiqués…", None),
+        ("quality:nonconformity_list", "bi-exclamation-triangle", "Non-conformités", "quality.view_nonconformity",
+         "Signaler et suivre les non-conformités : échantillons, matériels, procédures, réactifs…", None),
     ]},
     {"key": "admin", "label": "Administration", "icon": "bi-gear", "items": [
         ("admin:index", "bi-people", "Utilisateurs & rôles", "is_staff", "Comptes, postes, rôles", "/admin/"),

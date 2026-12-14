@@ -850,3 +850,66 @@ class PaillasseEtTriTests(TestCase):
         self.assertIn('class="res-inv">Invalide', sheet)
         for cls in ("on res-pos", "on res-neg", "on res-inv"):                   # résistant, sensible, indéterminé
             self.assertIn(f'class="chk {cls}"', sheet)
+
+    def test_sample_list_single_patient_column(self):
+        cols = [label for _, label in self.client.get(reverse("core:sample_list")).context["columns"]]
+        self.assertEqual(cols.count("Patient"), 1)
+        self.assertIn("Identifiant externe", cols)
+
+
+class VolumePrecisionNonConformityTests(TestCase):
+    """Enregistrement : volume, précision pour le type « Autres » ; SGQ : non-conformités."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("init_mycogen", verbosity=0)
+        cls.admin = User.objects.create_superuser("adm-nc", "nc@example.org", "x")
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def test_volume_and_precision(self):
+        page = self.client.get(reverse("core:register")).content.decode()
+        self.assertIn('name="volume_ml"', page)
+        self.assertIn("Pour un type « Autres »", page)
+        r = self.client.post(reverse("core:register"), SmokeTests.wizard_data(
+            self, code="26-9401", sample_type="OTHER", tb_site="EXTRA", type_detail=""))
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("type_detail", r.context["form"].errors)                # « Autres » : précision obligatoire
+        r = self.client.post(reverse("core:register"), SmokeTests.wizard_data(
+            self, code="26-9402", sample_type="OTHER", tb_site="EXTRA", type_detail="Ganglion cervical",
+            volume_ml="2.5"))
+        self.assertEqual(r.status_code, 302)
+        s = Sample.objects.get(code="26-9402")
+        self.assertEqual((s.type_detail, s.volume_ml), ("Ganglion cervical", D("2.5")))
+        edit = self.client.get(reverse("core:register_edit", args=[s.pk])).content.decode()
+        self.assertIn('value="2.50"', edit)
+
+    def test_report_and_treat_nonconformity(self):
+        from apps.quality.models import NonConformity
+        tl = User.objects.create_user("tl-nc", password="x")
+        tl.groups.add(Group.objects.get(role_code__code="TL"))
+        s = Sample.objects.create(requested_analyses=[])
+        self.client.force_login(tl)
+        form = self.client.get(reverse("quality:nonconformity_create") + f"?sample={s.pk}&category=SAMPLE")
+        self.assertNotIn("corrective_action", form.context["form"].fields)     # signalement sans traitement
+        r = self.client.post(reverse("quality:nonconformity_create"), {
+            "detected_on": "2026-12-14", "category": "SAMPLE", "severity": "MAJOR", "title": "Tube fêlé",
+            "description": "Tube reçu fêlé, fuite partielle", "sample": s.pk, "reported_by": tl.pk})
+        self.assertEqual(r.status_code, 302)
+        nc = NonConformity.objects.get()
+        self.assertRegex(nc.code, r"^NC-\d{2}-0001$")
+        self.assertEqual((nc.status, nc.reported_by, nc.sample), ("OPEN", tl, s))
+        self.assertEqual(self.client.get(reverse("quality:nonconformity_update", args=[nc.pk])).status_code, 403)
+        self.assertContains(self.client.get("/m/quality/"), "Non-conformités")             # sous-module SGQ visible
+        self.client.force_login(self.admin)
+        url = reverse("quality:nonconformity_update", args=[nc.pk])
+        data = {"detected_on": "2026-12-14", "category": "SAMPLE", "severity": "MAJOR", "title": "Tube fêlé",
+                "description": "Tube reçu fêlé", "sample": s.pk, "reported_by": tl.pk, "status": "CLOSED"}
+        r = self.client.post(url, data)
+        self.assertIn("corrective_action", r.context["form"].errors)          # clôture : action corrective requise
+        self.client.post(url, dict(data, corrective_action="Rappel des consignes de transport au CDT"))
+        nc.refresh_from_db()
+        self.assertEqual(nc.status, "CLOSED")
+        self.assertIsNotNone(nc.closed_on)
+        self.assertContains(self.client.get(s.get_absolute_url()), "Non-conformité")

@@ -40,6 +40,40 @@ des inventaires pour les rôles SL et MB).
 
 ---
 
+## 2026-12-14 — Échantillons : colonne « Patient », volume, précision ; SGQ : non-conformités
+
+Migration : `quality.0005_non_conformites`. Après mise à jour : `migrate` puis `init_mycogen` (droit de signaler
+une non-conformité pour tous les rôles).
+
+### Ajouté
+
+- **SGQ → Non-conformités** : tout utilisateur signale une non-conformité (n° automatique `NC-26-0001`, date de
+  constat, catégorie — échantillon, matériel, procédure, réactif / consommable, locaux, hygiène et sécurité,
+  documentation, résultat, informatique, autre —, gravité mineure / majeure / critique, objet, description,
+  échantillon, matériel ou réactif / lot concernés, action immédiate, pièce jointe, signalée par). Traitement par
+  SL, RQ/CQ et CDS : statut (Signalée → En traitement → Clôturée / Non retenue), responsable, analyse des causes,
+  action corrective / préventive (obligatoire pour clôturer), échéance, date de clôture (automatique), vérification
+  de l'efficacité. Bouton « Non-conformité » sur la fiche d'un échantillon (échantillon pré-rempli).
+  *Fichiers : `apps/quality/models.py` (NonConformity), `apps/quality/views.py`, `apps/core/menu.py`,
+  `init_mycogen.py`, `templates/core/sample_detail.html`*
+- **Enregistrement** : champ **Volume (mL)** sur la même ligne que « Aspect » (repris à la modification et dans
+  l'export CSV).
+
+### Modifié
+
+- **Enregistrement** : « Précision » réservée à la nature du prélèvement de type **« Autres »** (affichée et
+  obligatoire pour ce type ; toujours affichée si elle est déjà renseignée, les anciennes saisies sont conservées).
+  *Fichiers : `apps/core/register.py`, `templates/core/register.html`*
+
+### Corrigé
+
+- **Liste des échantillons** : la colonne « Patient » en double (nom suivi de l'identifiant externe entre
+  parenthèses) est retirée ; restent « Patient » (nom) et « Identifiant externe ». Le filtre « tous les échantillons
+  de ce patient » depuis une fiche patient est inchangé.
+  *Fichiers : `apps/core/crud.py`*
+
+---
+
 ## 2026-12-11 — Nouvelle analyse : Test LAM
 
 Migrations : `core.0031_test_lam` (famille « Test LAM » et code `LAM` dans la bibliothèque, proposé à
