@@ -18,6 +18,7 @@
       <a class="btn btn-sm btn-outline-secondary" href="{% url 'core:bench_sheet' object.pk %}"><i class="bi bi-clipboard2-pulse"></i> Fiche paillasse</a>
       <a class="btn btn-sm btn-outline-secondary" href="{% url 'core:bench_sheet' object.pk %}?format=pdf" title="Télécharger la fiche paillasse (PDF)"><i class="bi bi-download"></i></a>
     </div>
+    {% if perms.quality.add_nonconformity %}<a class="btn btn-sm btn-outline-warning" href="{% url 'quality:nonconformity_create' %}?sample={{ object.pk }}&category=SAMPLE" title="Signaler une non-conformité sur cet échantillon"><i class="bi bi-exclamation-triangle"></i> Non-conformité</a>{% endif %}
     {% crud_perm user crud "change" as can_change %}
     {% if can_change %}<a class="btn btn-sm btn-outline-primary" href="{% crud_url crud 'update' object.pk %}"><i class="bi bi-pencil"></i> Modifier</a>{% endif %}
     {% crud_perm user crud "delete" as can_delete %}

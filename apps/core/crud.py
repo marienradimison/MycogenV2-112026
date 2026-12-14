@@ -249,8 +249,9 @@ class Crud:
             def get_context_data(self, **kwargs):
                 ctx = super().get_context_data(**kwargs)
                 ctx["columns"] = crud.columns()
-                for name in crud.hidden_filters:  # liste non restreinte : la colonne reste utile
-                    if not self.request.GET.get(name):
+                shown = {c[0].split("__")[0] for c in ctx["columns"]}
+                for name in crud.hidden_filters:  # liste non restreinte : la colonne reste utile (sauf si déjà affichée)
+                    if not self.request.GET.get(name) and name not in shown:
                         ctx["columns"].insert(2, (name, field_label(crud.model, name)))
                 ctx["page_title"] = crud.list_title(self.request) if crud.list_title else None
                 ctx["date_filters"] = crud.date_filter_fields(self.request)
@@ -316,7 +317,7 @@ class Crud:
                 initial = super().get_initial()
                 for k, v in self.request.GET.items():
                     initial[k] = v
-                for name in ("performed_by", "inoculated_by", "granted_by", "author", "owner", "operator"):  # utilisateur courant par défaut
+                for name in ("performed_by", "inoculated_by", "reported_by", "granted_by", "author", "owner", "operator"):  # utilisateur courant par défaut
                     try:
                         crud.opts.get_field(name)
                         initial.setdefault(name, self.request.user.pk)

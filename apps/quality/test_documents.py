@@ -92,13 +92,14 @@ class SignatureAndDocumentTests(TestCase):
     def test_sgq_menu(self):
         from apps.core.menu import build_menu
 
-        mb_sgq = next(m for m in build_menu(self.mb)[0] if m["key"] == "quality")   # MB : documents seulement
-        self.assertEqual([i["label"] for i in mb_sgq["items"]], ["DQ — Documents qualité"])
+        mb_sgq = next(m for m in build_menu(self.mb)[0] if m["key"] == "quality")   # MB : documents et non-conformités
+        self.assertEqual([i["label"] for i in mb_sgq["items"]], ["DQ — Documents qualité", "Non-conformités"])
         sidebar, _ = build_menu(self.cds)
         sgq = next(m for m in sidebar if m["key"] == "quality")
         self.assertEqual(sgq["label"], "SGQ")
         self.assertEqual([i["label"] for i in sgq["items"]],
-                         ["Suivi performance", "Matériels", "Accès aux salles", "DQ — Documents qualité"])
+                         ["Suivi performance", "Matériels", "Accès aux salles", "DQ — Documents qualité",
+                          "Non-conformités"])
         research = next(m for m in sidebar if m["key"] == "research")
         labels = [i["label"] for i in research["items"]]
         self.assertIn("Cahiers de laboratoire", labels)

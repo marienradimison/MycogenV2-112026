@@ -35,7 +35,7 @@ def analysis_choices(sample=None):
 
 PATIENT_FIELDS = ["full_name", "birth_date", "sex", "patient_id", "national_id", "tb_register_number", "phone",
                   "address", "district", "region", "hiv_status", "tb_history", "patient_notes"]
-SAMPLE_FIELDS = ["code", "host", "sample_type", "tb_site", "type_detail", "aspect", "collected_on", "received_at", "facility",
+SAMPLE_FIELDS = ["code", "host", "sample_type", "tb_site", "type_detail", "aspect", "volume_ml", "collected_on", "received_at", "facility",
                  "requester", "requester_contact"]
 
 
@@ -71,10 +71,13 @@ class RegistrationForm(BootstrapFormMixin, forms.Form):
     tb_site = forms.ChoiceField(label="Forme", choices=[("", "—")] + Sample.TB_SITES,
                                 help_text="Proposée d'après le type de prélèvement")
     type_detail = forms.CharField(label="Précision", max_length=120, required=False,
-                                  widget=forms.TextInput(attrs={"placeholder": "Ex. 2 mL"}))
+                                  help_text="Pour un type « Autres » : nature du prélèvement",
+                                  widget=forms.TextInput(attrs={"placeholder": "Ex. ganglion cervical, liquide de drainage"}))
     aspect = forms.CharField(label="Aspect", max_length=60, required=False,
                              widget=forms.TextInput(attrs={"list": "aspect-options", "autocomplete": "off",
                                                            "placeholder": "Ex. Muco-purulent"}))
+    volume_ml = forms.DecimalField(label="Volume (mL)", max_digits=6, decimal_places=2, min_value=0, required=False,
+                                   widget=forms.NumberInput(attrs={"step": "0.1", "placeholder": "Ex. 2"}))
     collected_on = forms.DateField(label="Date de prélèvement", required=False, widget=forms.DateInput(attrs=DATE, format=ISO))
     received_at = forms.DateTimeField(label="Date de réception",
                                       widget=forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"))
@@ -141,6 +144,8 @@ class RegistrationForm(BootstrapFormMixin, forms.Form):
         collected, received = data.get("collected_on"), data.get("received_at")
         if collected and received and collected > timezone.localtime(received).date():
             self.add_error("collected_on", "Le prélèvement ne peut pas être postérieur à la réception.")
+        if data.get("sample_type") == "OTHER" and not (data.get("type_detail") or "").strip():
+            self.add_error("type_detail", "Précisez le type de prélèvement (type « Autres »).")
         if not data.get("conform") and not data.get("non_conformity"):
             self.add_error("non_conformity", "Précisez le motif de non-conformité.")
         return data
@@ -171,7 +176,7 @@ def initial_from(sample):
         "collected_on": timezone.localtime(sample.collected_at).date() if sample.collected_at else None,
         "received_at": timezone.localtime(sample.received_at).replace(second=0, microsecond=0),
         "facility": sample.facility_id, "requester": sample.requester,
-        "requester_contact": sample.requester_contact, "aspect": sample.aspect, "host": sample.host, "project": sample.project_id,
+        "requester_contact": sample.requester_contact, "aspect": sample.aspect, "volume_ml": sample.volume_ml, "host": sample.host, "project": sample.project_id,
         "studies": [s.pk for s in sample.studies_list], "case": sample.case_id, "case_text": sample.case_text, "analyses": sample.requested_analyses,
         "conform": sample.conform, "non_conformity": sample.non_conformity,
         "notes": sample.notes,
@@ -290,7 +295,7 @@ def save_registration(d, user, sample=None):
     collected = d["collected_on"]
     values = {
         "code": d["code"], "patient": patient, "facility": d["facility"], "requester": d["requester"],
-        "requester_contact": d["requester_contact"], "aspect": d["aspect"], "host": d["host"],
+        "requester_contact": d["requester_contact"], "aspect": d["aspect"], "volume_ml": d["volume_ml"], "host": d["host"],
         "sample_type": d["sample_type"], "tb_site": d["tb_site"], "type_detail": d["type_detail"],
         "collected_at": timezone.make_aware(datetime.combine(collected, time(0, 0))) if collected else None,
         "received_at": d["received_at"], "project": d["project"], "study": d["study"], "case": d["case"],

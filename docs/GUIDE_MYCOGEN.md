@@ -412,7 +412,8 @@ reconnue).
   1. *Général* : fiche patient complète (l'âge se calcule ; l'identifiant externe peut être partagé par plusieurs
      patients : s'il existe déjà, MYCOGEN liste les patients correspondants et l'on choisit le bon — l'échantillon lui
      est rattaché, ses informations sont reprises — ou « nouveau patient ») et informations
-     échantillon (n° proposé automatiquement au format `26-0001`, hôte, type, précision, aspect, dates, provenance, prescripteur et
+     échantillon (n° proposé automatiquement au format `26-0001`, hôte, type, précision — nature du prélèvement,
+     pour le type « Autres » —, aspect, volume (mL), dates, provenance, prescripteur et
      contact du prescripteur).
   2. *Examens* : projet / étude / cas, analyses demandées (codes de la bibliothèque), conformité. Une fois
      l'étude choisie, le champ *Cas* suit la configuration de l'étude : liste des cas spécifiques, tous les cas du
@@ -646,6 +647,13 @@ Module « SGQ » de la barre latérale (anciennement « Qualité »), en quatre 
   de l'approbateur est apposée sur la fiche et la version précédente en vigueur de la même référence est archivée.
   Modifier le fichier ou le n° de version d'un document en vigueur le renvoie en brouillon. Tous les rôles consultent
   les documents ; RQ/CQ et MB les créent et les modifient.
+- **Non-conformités** : **tous les utilisateurs** signalent une non-conformité (échantillon, matériel, procédure,
+  réactif / consommable, locaux, hygiène et sécurité, documentation, résultat, informatique…) : date de constat,
+  catégorie, gravité (mineure, majeure, critique), objet, description, échantillon / matériel / réactif ou lot
+  concernés, action immédiate, pièce jointe ; n° automatique `NC-AA-NNNN`. Depuis la fiche d'un échantillon, le
+  bouton **Non-conformité** pré-remplit l'échantillon. SL, RQ/CQ et CDS la traitent : statut (*Signalée* → *En
+  traitement* → *Clôturée* ou *Non retenue*), responsable, analyse des causes, action corrective / préventive
+  (obligatoire pour clôturer), échéance, vérification de l'efficacité ; la date de clôture se remplit seule.
 
 ### Administration
 Bibliothèque de codes (catégories : Analyse, Résultat, Antibiotique, Résistance aux antibiotiques, Indicateur (SGQ),
@@ -825,6 +833,8 @@ L'export JSON de l'ancien LIMS (fiches patients) est importé par :
 | 09/12/2026 | Fiche de lecture étuve limitée aux sorties positives et négatives ; culture LJ : lot LJ, ensemencé par, cotation et nombre de colonies (positive), résultat d'identification Positif / Négatif / Invalide ; « CMTB » remplace « Complexe M. tuberculosis » |
 | 10/12/2026 | Fiche paillasse : positif / résistant en rouge, négatif / sensible en vert, invalide / indéterminé / erreur / contaminé en bleu |
 | 11/12/2026 | Nouvelle analyse : Test LAM (test rapide, lecture à 20 min) — saisie, validation, fiche paillasse, compte rendu, export |
+| 11/12/2026 | Liste des échantillons : colonne « Patient » en double retirée |
+| 14/12/2026 | Enregistrement : volume (mL), précision réservée au type « Autres » ; SGQ : sous-module Non-conformités (signalement par tous, traitement par la qualité) |
 
 ---
 

@@ -39,10 +39,10 @@ EVERYONE = tuple(ROLES)
 # les droits d'un rôle sont l'union de toutes les lignes où il figure.
 MATRIX = [
     # Tableau de bord (consulter, interagir) ; Structures / CDT : consulter, exporter ; MycoLearn : consulter ;
-    # SGQ → Documents qualité (SOP…) : consulter
+    # SGQ → Documents qualité (SOP…) : consulter ; SGQ → Non-conformités : signaler, consulter
     (EVERYONE, {"core": {"facility": L}, "research": {"learningresource": L, "learningdomain": L,
                                                       "learningcollection": L, "collectionitem": L},
-                "quality": {"qualitydocument": L}}, []),
+                "quality": {"qualitydocument": L, "nonconformity": LA}}, []),
     # Températures des étuves : consulter, saisir
     (("AL",), {"diagnostic": {"temperaturelog": LA}}, []),
     # Échantillons (consulter, exporter, enregistrer, saisir / modifier) ; Enregistrer ; Analyses TB (toutes) ;
