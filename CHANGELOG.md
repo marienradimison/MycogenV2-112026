@@ -40,6 +40,22 @@ des inventaires pour les rôles SL et MB).
 
 ---
 
+## 2026-12-14 — Fiche de résultats QuantiFERON : plus de mention « Résultat non validé »
+
+Pas de migration.
+
+### Modifié
+
+- **Fiche de résultats QuantiFERON** : un résultat non encore validé n'affiche plus l'encadré « Résultat non
+  validé » ; un résultat validé garde « Validé par … le … » et la signature du validateur.
+  *Fichier : `templates/documents/qft_sheet.html`*
+
+### Corrigé
+
+- **Fiche de résultats QuantiFERON** : la fiche d'un résultat sans opérateur renseigné ne provoque plus d'erreur.
+
+---
+
 ## 2026-12-14 — Échantillons : colonne « Patient », volume, précision ; SGQ : non-conformités
 
 Migration : `quality.0005_non_conformites`. Après mise à jour : `migrate` puis `init_mycogen` (droit de signaler

@@ -49,7 +49,7 @@
   </div>
   <div>
       <dl class="qft-meta">
-        <dt>Date :</dt><dd>{{ q.test_date|date:"l d F Y"|title }} &nbsp; <b>Opérateur</b> : {{ q.performed_by.first_name|default:q.performed_by.username|default:"—" }}</dd>
+        <dt>Date :</dt><dd>{{ q.test_date|date:"l d F Y"|title }} &nbsp; <b>Opérateur</b> : {% if q.performed_by %}{{ q.performed_by.first_name|default:q.performed_by.username }}{% else %}—{% endif %}</dd>
         <dt>Prescripteur :</dt><dd>{{ s.sample.requester|upper|default:"—" }}</dd>
         <dt>Identifiant :</dt><dd>{{ s.identifiant }}</dd>
         <dt>Numéro de lot :</dt><dd>{{ q.kit_lot|default:q.run.kit_lot|default:"—" }}</dd>
@@ -58,11 +58,10 @@
 
   <div class="qft-validrow">
     <div class="qft-valid">{% if curve %}Test ELISA {% if curve.valid %}valide{% else %}<b>NON VALIDE</b>{% endif %}{% endif %}</div>
-    <div class="qft-sign"><div class="box">
-    {% if q.validated_at %}Validé par {{ q.validated_by.get_full_name|default:q.validated_by.username|default:"—" }}<br>le {{ q.validated_at|date:"d/m/Y" }}
+    {% if q.validated_at %}<div class="qft-sign"><div class="box">
+      Validé par {% if q.validated_by %}{{ q.validated_by.get_full_name|default:q.validated_by.username }}{% else %}—{% endif %}<br>le {{ q.validated_at|date:"d/m/Y" }}
       {% signature q.validated_by "qft-signature" %}
-    {% else %}<i>Résultat non validé</i>{% endif %}
-  </div></div>
+    </div></div>{% endif %}
   </div>
 
   <div class="qft-box">

@@ -495,7 +495,8 @@ Analyses TB → QuantiFERON-TB → **Runs ELISA et fiches de résultats**.
    numérique (OVER, > 4…) vaut 4,000 (note #), une valeur > 10 UI/mL est affichée « > 10 » (note ¶).
 3. **Fiches de résultats** : une fiche par échantillon (bouton sur le résultat ou sur la ligne du run) ou toutes
    les fiches du run (option : résultats validés seulement), au format « Résultats QuantiFERON®-TB Gold Plus »,
-   imprimables ou en PDF. Le résultat validé porte le nom et la signature du validateur.
+   imprimables ou en PDF. Le résultat validé porte le nom et la signature du validateur ; un résultat non encore
+   validé n'a pas de mention de validation.
 
 Corriger une DO de standard recalcule les résultats non validés du run saisis en DO. La saisie directe des UI/mL
 reste possible, avec ou sans run.
@@ -834,6 +835,7 @@ L'export JSON de l'ancien LIMS (fiches patients) est importé par :
 | 10/12/2026 | Fiche paillasse : positif / résistant en rouge, négatif / sensible en vert, invalide / indéterminé / erreur / contaminé en bleu |
 | 11/12/2026 | Nouvelle analyse : Test LAM (test rapide, lecture à 20 min) — saisie, validation, fiche paillasse, compte rendu, export |
 | 11/12/2026 | Liste des échantillons : colonne « Patient » en double retirée |
+| 14/12/2026 | Fiche de résultats QuantiFERON : mention « Résultat non validé » retirée |
 | 14/12/2026 | Enregistrement : volume (mL), précision réservée au type « Autres » ; SGQ : sous-module Non-conformités (signalement par tous, traitement par la qualité) |
 
 ---
