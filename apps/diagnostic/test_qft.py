@@ -50,8 +50,8 @@ class QuantiferonGeneratorTests(TestCase):
         for text in ("Résultats QuantiFERONS", "Test ELISA valide", "RANAIVOSON FRANCOIS | 26-5483 | P-TASA-008", "0,86",
                      "&gt; 10#", "&gt; 10¶", "POSITIF", "Réussi", "4,000", "La valeur OD saisie est non numérique"):
             self.assertIn(text, sheet)
-        # la fiche de résultats QFT ne porte pas de mention de validation
-        for text in ("Validé par", "Résultat non validé", "qft-sign"):
+        # résultat non validé : pas de mention « Résultat non validé » ni d'encadré de validation
+        for text in ("Résultat non validé", "Validé par"):
             self.assertNotIn(text, sheet)
         self.assertEqual(self.client.get(reverse("diagnostic:qftrun_sheets", args=[self.plate.pk])).status_code, 200)
         run_page = self.client.get(self.plate.get_absolute_url())
@@ -65,6 +65,16 @@ class QuantiferonGeneratorTests(TestCase):
         page = self.client.get(q.get_absolute_url())
         self.assertContains(page, "Historique / Traçabilité")
         self.assertContains(page, "Fiche de résultats QFT")
+
+    def test_sheet_shows_validation_only_when_validated(self):
+        q = Quantiferon.objects.create(sample=self.sample, run=self.plate, od_nil="0.031", od_tb1="0.248",
+                                       od_tb2="0.178", od_mitogen="OVER")
+        url = reverse("diagnostic:quantiferon_sheet", args=[q.pk])
+        sheet = self.client.get(url).content.decode()
+        self.assertNotIn("Résultat non validé", sheet)
+        self.assertNotIn("Validé par", sheet)
+        q.validate(self.admin)
+        self.assertContains(self.client.get(url), "Validé par Marien")
 
     def test_manual_iu_entry_still_possible(self):
         r = self.client.post(reverse("diagnostic:quantiferon_create"), {
