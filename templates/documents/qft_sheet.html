@@ -35,7 +35,8 @@
   .qft-validrow .qft-valid { margin: 0; }
   .qft-sign { font-size: 8.6pt; text-align: center; }
   .qft-sign .box { border: 1px solid #999; padding: .5mm 3mm; min-width: 55mm; }
-  .qft-sign img { display: block; margin: .5mm auto 0; max-height: 12mm; max-width: 45mm; }
+  .qft-sign .box { padding: 2.5mm 3mm; }
+  .qft-sign .qft-signature { max-height: 24mm; max-width: 90mm; }
 </style>
 {% for s in sheets %}{% with q=s.q row=s.row curve=s.curve patient=s.patient %}
 <div class="sheet qft">
@@ -59,8 +60,7 @@
   <div class="qft-validrow">
     <div class="qft-valid">{% if curve %}Test ELISA {% if curve.valid %}valide{% else %}<b>NON VALIDE</b>{% endif %}{% endif %}</div>
     {% if q.validated_at %}<div class="qft-sign"><div class="box">
-      Validé par {% if q.validated_by %}{{ q.validated_by.get_full_name|default:q.validated_by.username }}{% else %}—{% endif %}<br>le {{ q.validated_at|date:"d/m/Y" }}
-      {% signature q.validated_by "qft-signature" %}
+      Validé par <span class="sig-on-name">{% if q.validated_by %}{{ q.validated_by.get_full_name|default:q.validated_by.username }}{% else %}—{% endif %}{% signature q.validated_by "qft-signature" %}</span><br>le {{ q.validated_at|date:"d/m/Y" }}
     </div></div>{% endif %}
   </div>
 

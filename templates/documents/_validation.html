@@ -7,8 +7,7 @@
   </div>
   <div class="val-cell">
     <div class="cap">Biologiste / validateur</div>
-    <div class="who-name">{% if r.validated_by %}{{ r.validated_by.get_full_name|default:r.validated_by.username }}{% endif %}</div>
-    {% if r.validated_at %}{% signature r.validated_by "val-signature" %}{% endif %}
+    <div class="who-name"><span class="sig-on-name">{% if r.validated_by %}{{ r.validated_by.get_full_name|default:r.validated_by.username }}{% endif %}{% if r.validated_at %}{% signature r.validated_by "val-signature" %}{% endif %}</span></div>
     <div class="visa">{% if r.validated_at %}VALIDÉ LE {{ r.validated_at|date:"d/m/Y" }}{% else %}VISA &amp; DATE{% endif %}</div>
   </div>
   <div class="val-comment">

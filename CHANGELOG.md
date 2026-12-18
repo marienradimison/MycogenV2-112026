@@ -40,6 +40,34 @@ des inventaires pour les rôles SL et MB).
 
 ---
 
+## 2026-12-18 — Signature apposée sur le nom ; MycoLearn : quiz et classements
+
+Migration : `research.0010_quiz_mycolearn`. Après mise à jour : `migrate` puis `init_mycogen` (droit de passer les
+quiz pour tous les rôles).
+
+### Ajouté
+
+- **MycoLearn → Quiz et classements** (bouton sur la médiathèque) :
+  - *Création* (SL, RSR, RQ/CQ, CDS) : titre, domaine, niveau, consignes, support à consulter avant, durée limite,
+    seuil de réussite, nombre de tentatives (0 = illimitées), ordre aléatoire des questions, correction montrée
+    ou non, dates d'ouverture et de clôture, publication. Questions : énoncé, image facultative, réponses une par
+    ligne (bonnes réponses précédées de « * », plusieurs « * » = choix multiples), points, explication.
+  - *Passage* (tous les utilisateurs) : chronomètre avec envoi automatique à la fin du temps, correction en tout ou
+    rien par question, score, réussite, correction détaillée et explications.
+  - *Classements* : par quiz (meilleure participation de chacun, départagée par la durée, médailles), classement
+    général (somme des meilleurs scores) ; export CSV des résultats d'un quiz pour les gestionnaires.
+  *Fichiers : `apps/research/models.py` (Quiz, QuizQuestion, QuizAttempt), `apps/research/quiz.py`,
+  `templates/research/quiz_*.html`, `_leaderboard.html`*
+
+### Modifié
+
+- **Signature** : apposée **sur le nom** du titulaire (superposition centrée) et non plus en dessous — compte rendu,
+  fiche paillasse, fiche QuantiFERON, aperçu d'un résultat et approbation des documents qualité. Taille maximale
+  doublée (80 px de haut sur le compte rendu et la fiche paillasse, 24 mm sur la fiche QuantiFERON).
+  *Fichiers : `templates/documents/_validation.html`, `qft_sheet.html`, `static/css/print.css`, `mycogen.css`*
+
+---
+
 ## 2026-12-14 — Fiche de résultats QuantiFERON : plus de mention « Résultat non validé »
 
 Pas de migration.

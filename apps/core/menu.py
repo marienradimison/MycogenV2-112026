@@ -49,9 +49,10 @@ MODULES = [
         ("research:notebook_list", "bi-journal-text", "Cahiers de laboratoire", "research.view_labnotebook",
          "Registre et contenu de tous les cahiers de labo", lambda r: r.path.startswith(("/recherche/notebook/", "/recherche/entry/"))),
         ("research:mycolearn", "bi-collection-play", "MycoLearn", "research.view_learningresource",
-         "Médiathèque : vidéos, podcasts, présentations, documents et parcours par domaine",
+         "Médiathèque : vidéos, podcasts, présentations, documents, parcours par domaine ; quiz et classements",
          lambda r: r.path.startswith(("/recherche/mycolearn/", "/recherche/learning/", "/recherche/domain/",
-                                      "/recherche/collection/", "/recherche/collectionitem/"))),
+                                      "/recherche/collection/", "/recherche/collectionitem/", "/recherche/quiz/",
+                                      "/recherche/quizquestion/"))),
     ]},
     {"key": "biobank", "label": "Biobanque", "icon": "bi-box-seam", "items": [
         ("biobank:item_list", "bi-box-seam", "Aliquots & Souches", "biobank.view_biobankitem", "Prélèvements, souches, ADN, plasma, DBS…", None),

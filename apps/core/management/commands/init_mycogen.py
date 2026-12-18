@@ -38,10 +38,10 @@ EVERYONE = tuple(ROLES)
 # (rôles, {app_label: {modèle: actions}}, permissions spéciales) — "*" = tous les modèles de l'app ;
 # les droits d'un rôle sont l'union de toutes les lignes où il figure.
 MATRIX = [
-    # Tableau de bord (consulter, interagir) ; Structures / CDT : consulter, exporter ; MycoLearn : consulter ;
+    # Tableau de bord (consulter, interagir) ; Structures / CDT : consulter, exporter ; MycoLearn : consulter, passer les quiz ;
     # SGQ → Documents qualité (SOP…) : consulter ; SGQ → Non-conformités : signaler, consulter
     (EVERYONE, {"core": {"facility": L}, "research": {"learningresource": L, "learningdomain": L,
-                                                      "learningcollection": L, "collectionitem": L},
+                                                      "learningcollection": L, "collectionitem": L, "quiz": L},
                 "quality": {"qualitydocument": L, "nonconformity": LA}}, []),
     # Températures des étuves : consulter, saisir
     (("AL",), {"diagnostic": {"temperaturelog": LA}}, []),

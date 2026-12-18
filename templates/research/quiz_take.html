@@ -1,0 +1,57 @@
+{% extends "base.html" %}{% load lims %}
+{% block title %}{{ quiz.title }} — Quiz{% endblock %}
+{% block content %}
+<div class="page-title">
+  {% include "generic/_back.html" with fallback=back_url %}
+  <div class="icon"><i class="bi bi-patch-question"></i></div>
+  <div>
+    <div class="small text-muted"><a href="{{ back_url }}">Quiz</a></div>
+    <h1>{{ quiz.title }}</h1>
+  </div>
+  {% if remaining is not None %}<div class="ms-auto quiz-timer" id="quiz-timer" data-remaining="{{ remaining }}"><i class="bi bi-stopwatch"></i> <span>--:--</span></div>{% endif %}
+</div>
+
+{% if quiz.description %}<div class="alert alert-light border">{{ quiz.description|linebreaksbr }}</div>{% endif %}
+
+<form method="post" id="quiz-form">{% csrf_token %}
+  {% for q in questions %}
+  <div class="card mb-3 quiz-question">
+    <div class="card-body">
+      <div class="d-flex gap-2 mb-2">
+        <span class="badge text-bg-primary align-self-start">{{ forloop.counter }}</span>
+        <div class="fw-semibold flex-grow-1">{{ q.text|linebreaksbr }}</div>
+        <span class="small text-muted text-nowrap">{{ q.points }} pt{{ q.points|pluralize }}</span>
+      </div>
+      {% if q.image %}<img class="quiz-image mb-2" src="{{ q.image.url }}" alt="">{% endif %}
+      {% if q.multiple %}<div class="small text-info-emphasis mb-1"><i class="bi bi-check2-square"></i> Plusieurs réponses possibles</div>{% endif %}
+      {% for t, ok in q.options %}
+      <div class="form-check">
+        <input class="form-check-input" type="{% if q.multiple %}checkbox{% else %}radio{% endif %}" name="q{{ q.pk }}" value="{{ forloop.counter0 }}" id="q{{ q.pk }}_{{ forloop.counter0 }}">
+        <label class="form-check-label" for="q{{ q.pk }}_{{ forloop.counter0 }}">{{ t }}</label>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+  <div class="d-flex gap-2 align-items-center mb-4">
+    <button class="btn btn-primary btn-lg" onclick="return confirm('Envoyer vos réponses ? Elles ne pourront plus être modifiées.')"><i class="bi bi-send"></i> Envoyer mes réponses</button>
+    <span class="small text-muted">Une question sans réponse compte 0 point.</span>
+  </div>
+</form>
+
+{% if remaining is not None %}
+<script>
+(function () {
+  var box = document.getElementById("quiz-timer"), span = box.querySelector("span");
+  var end = Date.now() + parseInt(box.dataset.remaining, 10) * 1000, form = document.getElementById("quiz-form");
+  function tick() {
+    var left = Math.max(0, Math.round((end - Date.now()) / 1000));
+    span.textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+    box.classList.toggle("urgent", left <= 60);
+    if (left === 0) { clearInterval(timer); form.submit(); }   // fin du temps : envoi automatique
+  }
+  var timer = setInterval(tick, 1000); tick();
+})();
+</script>
+{% endif %}
+{% endblock %}

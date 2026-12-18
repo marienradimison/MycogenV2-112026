@@ -1,0 +1,78 @@
+{% extends "base.html" %}{% load lims %}
+{% block title %}{{ object.title }} — Quiz MycoLearn{% endblock %}
+{% block content %}
+<div class="page-title">
+  {% include "generic/_back.html" with fallback=back_url %}
+  <div class="icon"><i class="bi bi-patch-question"></i></div>
+  <div>
+    <div class="small text-muted"><a href="{% url 'research:quiz_home' %}">Quiz et classements</a></div>
+    <h1>{{ object.title }}</h1>
+  </div>
+  {% if can_manage %}<div class="ms-auto d-flex gap-2 no-print">
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'research:quiz_export' object.pk %}"><i class="bi bi-filetype-csv"></i> Résultats (CSV)</a>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'research:quiz_update' object.pk %}"><i class="bi bi-pencil"></i> Modifier</a>
+    {% if perms.research.delete_quiz %}<a class="btn btn-sm btn-outline-danger" href="{% url 'research:quiz_delete' object.pk %}"><i class="bi bi-trash"></i></a>{% endif %}
+  </div>{% endif %}
+</div>
+
+<section class="media-hero mb-3">
+  <div class="media-hero-visual"><i class="bi bi-trophy"></i></div>
+  <div class="media-hero-text">
+    <div class="small text-uppercase fw-semibold opacity-75"><i class="bi bi-patch-question"></i> Quiz{% if object.domain %} · {{ object.domain.name }}{% endif %} · {{ object.get_level_display }}</div>
+    <h2>{{ object.title }}</h2>
+    {% if object.description %}<p>{{ object.description|linebreaksbr }}</p>{% endif %}
+    <p class="small mb-2">{{ n_questions }} question{{ n_questions|pluralize }} · {{ total_points }} point{{ total_points|pluralize }}
+      · {% if object.time_limit_min %}{{ object.time_limit_min }} min{% else %}sans limite de temps{% endif %}
+      · réussite à {{ object.pass_mark }} %
+      · {% if object.max_attempts %}{{ object.max_attempts }} tentative{{ object.max_attempts|pluralize }}{% else %}tentatives illimitées{% endif %}
+      {% if object.closes_at %}<br>Ouvert jusqu'au {{ object.closes_at|date:"d/m/Y à H:i" }}{% endif %}</p>
+    {% if object.resource %}<p class="small mb-2"><i class="bi bi-book"></i> À consulter avant : <a class="link-light fw-semibold" href="{{ object.resource.get_absolute_url }}">{{ object.resource.title }}</a></p>{% endif %}
+    <div class="d-flex flex-wrap gap-3 align-items-center">
+      {% if can_start %}<a class="btn btn-light fw-semibold" href="{% url 'research:quiz_take' object.pk %}"><i class="bi bi-play-fill"></i> {% if pending %}Reprendre le quiz{% elif my_attempts %}Nouvelle tentative{% else %}Commencer le quiz{% endif %}</a>
+      {% else %}<span class="small fst-italic">{{ start_reason }}</span>{% endif %}
+      {% if my_rank %}<span class="small"><i class="bi bi-trophy"></i> Votre rang : <b>{{ my_rank }}</b> / {{ board|length }}</span>{% endif %}
+      {% if not object.published %}<span class="badge text-bg-warning">Brouillon (non visible des participants)</span>{% endif %}
+    </div>
+  </div>
+</section>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-trophy me-2"></i>Classement <span class="small text-muted">({{ attempt_count }} participation{{ attempt_count|pluralize }})</span></div>
+      {% include "research/_leaderboard.html" %}
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-person-check me-2"></i>Mes participations</div>
+      <ul class="list-group list-group-flush">
+        {% for a in my_attempts %}
+        <li class="list-group-item d-flex align-items-center"><a href="{% url 'research:quiz_attempt' a.pk %}">{{ a.submitted_at|date:"d/m/Y H:i" }}</a>
+          <span class="ms-auto"><span class="fw-semibold {% if a.passed %}text-success{% else %}text-danger{% endif %}">{{ a.score }} / {{ a.max_score }} ({{ a.percent }} %)</span>
+          <span class="small text-muted ms-2">{{ a.duration_label }}</span>{% if a.late %} <span class="badge text-bg-danger">hors délai</span>{% endif %}</span></li>
+        {% empty %}<li class="list-group-item text-muted">Vous n'avez pas encore passé ce quiz.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+{% if can_manage %}
+<div class="card mb-3">
+  <div class="card-header d-flex align-items-center"><i class="bi bi-list-ol me-2"></i>Questions <span class="small text-muted ms-1">(visibles des gestionnaires seulement ; « * » = bonne réponse)</span>
+    <a class="btn btn-sm btn-outline-primary ms-auto" href="{% url 'research:quizquestion_create' %}?quiz={{ object.pk }}&order={{ n_questions|add:1 }}&next={{ request.path }}"><i class="bi bi-plus-lg"></i> Ajouter une question</a></div>
+  <ol class="list-group list-group-flush list-group-numbered">
+    {% for q in questions %}
+    <li class="list-group-item d-flex gap-2">
+      <div class="flex-grow-1">
+        <div class="fw-semibold">{{ q.text|linebreaksbr }} <span class="badge text-bg-light border">{{ q.points }} pt{{ q.points|pluralize }}</span>{% if q.multiple %} <span class="badge text-bg-info">choix multiples</span>{% endif %}</div>
+        <ul class="small mb-0 mt-1">{% for t, ok in q.options %}<li class="{% if ok %}text-success fw-semibold{% endif %}">{% if ok %}<i class="bi bi-check-lg"></i> {% endif %}{{ t }}</li>{% endfor %}</ul>
+      </div>
+      <div class="text-nowrap"><a class="btn btn-sm btn-light" href="{% url 'research:quizquestion_update' q.pk %}?next={{ request.path }}" title="Modifier"><i class="bi bi-pencil"></i></a>
+        <a class="btn btn-sm btn-light text-danger" href="{% url 'research:quizquestion_delete' q.pk %}?next={{ request.path }}" title="Supprimer"><i class="bi bi-trash"></i></a></div>
+    </li>
+    {% empty %}<li class="list-group-item text-muted">Aucune question : ajoutez-en avant de publier le quiz.</li>{% endfor %}
+  </ol>
+</div>
+{% endif %}
+{% endblock %}

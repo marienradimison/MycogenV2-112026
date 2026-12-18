@@ -1,0 +1,24 @@
+{# Classement : general=1 → lignes {rank, name, points, max, quizzes, passed, percent} ; sinon participations (QuizAttempt annotées) #}
+<table class="table table-sm align-middle mb-0 leaderboard">
+  <thead><tr><th class="text-center" style="width:3.5rem">Rang</th><th>Participant</th>
+    {% if general %}<th class="text-end">Points</th><th class="text-end">Quiz</th><th class="text-end">Score</th>
+    {% else %}<th class="text-end">Score</th><th class="text-end">Durée</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for r in board %}
+    <tr class="{% if r.user_id == request.user.pk %}table-primary{% endif %}">
+      <td class="text-center">{% if r.rank == 1 %}<span class="medal gold">1</span>{% elif r.rank == 2 %}<span class="medal silver">2</span>{% elif r.rank == 3 %}<span class="medal bronze">3</span>{% else %}{{ r.rank }}{% endif %}</td>
+      <td class="fw-semibold">{{ r.name }}</td>
+      {% if general %}
+        <td class="text-end">{{ r.points }} / {{ r.max }}</td>
+        <td class="text-end">{{ r.quizzes }}{% if r.passed %} <span class="small text-success">({{ r.passed }} réussi{{ r.passed|pluralize }})</span>{% endif %}</td>
+        <td class="text-end">{{ r.percent }} %</td>
+      {% else %}
+        <td class="text-end"><span class="{% if r.passed %}text-success{% else %}text-danger{% endif %} fw-semibold">{{ r.score }} / {{ r.max_score }}</span> <span class="small text-muted">({{ r.percent }} %)</span></td>
+        <td class="text-end small">{{ r.duration_label }}</td>
+      {% endif %}
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="text-muted text-center py-4">Personne n'a encore participé.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>

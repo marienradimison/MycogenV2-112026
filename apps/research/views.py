@@ -178,3 +178,6 @@ CRUDS = [
 from .mycolearn import CRUDS as MYCOLEARN_CRUDS  # noqa: E402  (médiathèque MycoLearn)
 
 CRUDS += MYCOLEARN_CRUDS
+from .quiz import CRUDS as QUIZ_CRUDS  # noqa: E402  (quiz MycoLearn)
+
+CRUDS += QUIZ_CRUDS

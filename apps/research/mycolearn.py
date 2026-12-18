@@ -17,7 +17,7 @@ from django.views.decorators.http import require_POST
 
 from apps.core.crud import Crud, safe_next
 
-from .models import CollectionItem, LearningActivity, LearningCollection, LearningDomain, LearningResource
+from .models import Quiz, CollectionItem, LearningActivity, LearningCollection, LearningDomain, LearningResource
 from .viewers import ConversionError, converted_pdf, soffice
 
 ROW = 12          # supports par rangée
@@ -152,7 +152,8 @@ def mycolearn(request):
            "manage": manage, "can_add": user.has_perm("research.add_learningresource"),
            "can_domains": user.has_perm("research.change_learningdomain"),
            "can_collections": user.has_perm("research.add_learningcollection"),
-           "total": base.count(), "results": None}
+           "total": base.count(), "results": None,
+           "open_quizzes": sum(1 for q in Quiz.objects.filter(published=True) if q.is_open)}
 
     if searching:
         qs = base
