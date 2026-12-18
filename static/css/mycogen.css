@@ -471,6 +471,10 @@ dl.details dd { margin-bottom: .55rem; }
 .signature-img { max-height: 70px; max-width: 240px; object-fit: contain; background: #fff; border-radius: 4px; padding: 2px 6px; }
 .signature-box { border: 1px dashed var(--myc-border); border-radius: 8px; padding: .6rem .8rem; display: inline-block; min-width: 14rem; }
 .signature-box .caption { font-size: .78rem; color: var(--myc-muted); }
+/* Signature apposée sur le nom du titulaire (superposition, centrée) */
+.sig-on-name { position: relative; display: inline-block; min-width: 1em; }
+.sig-on-name > img { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-height: 120px;
+  max-width: 400px; background: transparent; padding: 0; mix-blend-mode: multiply; pointer-events: none; z-index: 1; }
 
 
 /* Biobanque : chemin de localisation d'une boîte, inventaires, traçabilité */
@@ -638,3 +642,20 @@ dl.details dd { margin-bottom: .55rem; }
 .study-checks { border: 1px solid var(--myc-border); border-radius: .45rem; padding: .35rem .6rem; max-height: 9.5rem; overflow-y: auto; }
 .study-checks .study-check { display: flex; gap: .45rem; align-items: center; margin: .15rem 0; cursor: pointer; }
 .study-checks .study-check[hidden] { display: none; }
+
+/* MycoLearn — quiz et classements */
+.medal { display: inline-flex; align-items: center; justify-content: center; width: 1.7rem; height: 1.7rem; border-radius: 50%;
+  font-weight: 700; font-size: .85rem; color: #fff; }
+.medal.gold { background: linear-gradient(135deg, #f7d046, #c99a06); }
+.medal.silver { background: linear-gradient(135deg, #d5dbe1, #8d99a6); }
+.medal.bronze { background: linear-gradient(135deg, #e0a36b, #a0612a); }
+.quiz-timer { font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; padding: .3rem .9rem; border-radius: .6rem;
+  background: var(--bs-tertiary-bg); color: var(--bs-body-color); border: 1px solid var(--bs-border-color);
+  position: sticky; top: .5rem; }
+.quiz-timer.urgent { color: #fff; background: #c0392b; border-color: #c0392b; }
+.quiz-image { max-width: 100%; max-height: 320px; border-radius: .5rem; border: 1px solid var(--myc-border, #ddd); }
+.quiz-score { font-size: 1.7rem; font-weight: 800; width: 7rem; height: 7rem; flex: 0 0 7rem; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; border: 6px solid; white-space: nowrap; line-height: 1;
+  font-variant-numeric: tabular-nums; }
+.quiz-score.ok { color: #198754; border-color: #198754; }
+.quiz-score.ko { color: #c0392b; border-color: #c0392b; }

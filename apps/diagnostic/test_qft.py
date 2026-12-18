@@ -74,7 +74,7 @@ class QuantiferonGeneratorTests(TestCase):
         self.assertNotIn("Résultat non validé", sheet)
         self.assertNotIn("Validé par", sheet)
         q.validate(self.admin)
-        self.assertContains(self.client.get(url), "Validé par Marien")
+        self.assertContains(self.client.get(url), "Validé par <span class=\"sig-on-name\">Marien")
 
     def test_manual_iu_entry_still_possible(self):
         r = self.client.post(reverse("diagnostic:quantiferon_create"), {

@@ -19,8 +19,8 @@
   <div class="card-body">
     {% if object.approved_at %}
       <div class="signature-box">
-        {% if approver_signature %}{{ approver_signature }}{% else %}<div class="small text-muted fst-italic">(pas de signature enregistrée)</div>{% endif %}
-        <div class="fw-semibold mt-1">{{ approver_caption }}</div>
+        <div class="fw-semibold my-3 text-center"><span class="sig-on-name">{{ approver_caption }}{{ approver_signature }}</span></div>
+        {% if not approver_signature %}<div class="small text-muted fst-italic">(pas de signature enregistrée)</div>{% endif %}
         <div class="caption">Approuvé le {{ object.approved_at|date:"d/m/Y à H:i" }}</div>
       </div>
       {% if object.approval_comment %}<p class="small mt-2 mb-0">{{ object.approval_comment|linebreaksbr }}</p>{% endif %}

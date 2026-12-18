@@ -9,6 +9,7 @@
     <h1>MycoLearn <span class="fw-normal text-muted fs-5">· Médiathèque</span></h1>
   </div>
   <div class="ms-auto d-flex flex-wrap gap-2">
+    <a class="btn btn-sm btn-warning" href="{% url 'research:quiz_home' %}"><i class="bi bi-trophy"></i> Quiz et classements{% if open_quizzes %} <span class="badge text-bg-light">{{ open_quizzes }}</span>{% endif %}</a>
     {% if can_domains %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'research:domain_list' %}"><i class="bi bi-tags"></i> Domaines</a>{% endif %}
     {% if can_collections %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'research:collection_list' %}"><i class="bi bi-collection-play"></i> Collections</a>{% endif %}
     {% if manage %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'research:learning_list' %}"><i class="bi bi-list-ul"></i> Gérer les supports</a>{% endif %}

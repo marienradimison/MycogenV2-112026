@@ -42,7 +42,7 @@
         <tr><th>Validé par</th><td>{% if validator %}{{ validator }}{% else %}<span class="empty">Non renseigné</span>{% endif %}</td></tr>
         <tr><th>Validé le</th><td>{% if object.validated_at %}{{ object.validated_at|date:"d/m/Y H:i" }}{% else %}<span class="empty">Non renseigné</span>{% endif %}</td></tr>
         <tr><th>Commentaire du validateur</th><td>{% if object.validation_comment %}{{ object.validation_comment|linebreaksbr }}{% else %}<span class="empty">Non renseigné</span>{% endif %}</td></tr>
-        {% if validator_signature %}<tr><th>Signature</th><td><span class="signature-box py-1">{{ validator_signature }}<span class="caption d-block">{{ validator_caption }}</span></span></td></tr>{% endif %}
+        {% if validator_signature %}<tr><th>Signature</th><td><span class="signature-box py-3 text-center"><span class="sig-on-name fw-semibold">{{ validator_caption }}{{ validator_signature }}</span></span></td></tr>{% endif %}
       </tbody></table>
     </div>
   </div>

@@ -1,0 +1,49 @@
+{% extends "base.html" %}{% load lims %}
+{% block title %}Quiz et classements — MycoLearn{% endblock %}
+{% block content %}
+<div class="page-title">
+  {% url 'research:mycolearn' as parent %}{% include "generic/_back.html" with fallback=parent %}
+  <div class="icon"><i class="bi bi-trophy"></i></div>
+  <div>
+    <div class="small text-muted"><a href="{% url 'research:mycolearn' %}">MycoLearn</a></div>
+    <h1>Quiz et classements</h1>
+  </div>
+  <div class="ms-auto d-flex flex-wrap gap-2">
+    {% if can_manage %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'research:quiz_list' %}"><i class="bi bi-list-ul"></i> Gérer les quiz</a>{% endif %}
+    {% if can_add %}<a class="btn btn-sm btn-primary" href="{% url 'research:quiz_create' %}"><i class="bi bi-plus-lg"></i> Nouveau quiz</a>{% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-patch-question me-2"></i>Quiz</div>
+      <div class="list-group list-group-flush">
+        {% for q in quizzes %}
+        <a class="list-group-item list-group-item-action d-flex align-items-center gap-3" href="{{ q.get_absolute_url }}">
+          <span class="fs-3 text-primary"><i class="bi {% if q.domain %}{{ q.domain.icon }}{% else %}bi-patch-question{% endif %}"></i></span>
+          <span class="flex-grow-1">
+            <span class="fw-semibold">{{ q.title }}</span>
+            {% if not q.published %}<span class="badge text-bg-warning ms-1">Brouillon</span>
+            {% elif q.is_open %}<span class="badge text-bg-success ms-1">Ouvert</span>
+            {% else %}<span class="badge text-bg-secondary ms-1">Fermé</span>{% endif %}
+            <span class="d-block small text-muted">{% if q.domain %}{{ q.domain.name }} · {% endif %}{{ q.get_level_display }} · {{ q.n_questions }} question{{ q.n_questions|pluralize }}{% if q.time_limit_min %} · {{ q.time_limit_min }} min{% endif %}{% if q.closes_at %} · jusqu'au {{ q.closes_at|date:"d/m/Y H:i" }}{% endif %}</span>
+          </span>
+          {% if q.best %}<span class="text-end small"><span class="fw-semibold {% if q.best.passed %}text-success{% else %}text-danger{% endif %}">{{ q.best.percent }} %</span><span class="d-block text-muted">mon meilleur score</span></span>
+          {% else %}<span class="small text-muted">Non passé</span>{% endif %}
+        </a>
+        {% empty %}
+        <div class="list-group-item text-muted py-4 text-center">Aucun quiz pour le moment.{% if can_add %} <a href="{% url 'research:quiz_create' %}">Créer le premier quiz</a>.{% endif %}</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-trophy me-2"></i>Classement général
+        <span class="small text-muted d-block">Somme des meilleurs scores obtenus à chaque quiz</span></div>
+      {% include "research/_leaderboard.html" with general=1 %}
+    </div>
+  </div>
+</div>
+{% endblock %}

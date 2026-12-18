@@ -342,8 +342,8 @@ Matrice des autorisations (fichier « permissions.xlsx », 26/11/2026, avec les 
 | | | consulter, exporter | RSR |
 | Recherche | tous | toutes | SL, CDS, RQ/CQ, RSR |
 | | Cahiers de laboratoire | toutes | + TL, STG |
-| | MycoLearn | consulter | Tout le monde |
-| | | ajouter, modifier, supprimer des contenus | SL, RSR, RQ/CQ, CDS |
+| | MycoLearn | consulter, passer les quiz | Tout le monde |
+| | | ajouter, modifier, supprimer des contenus et des quiz | SL, RSR, RQ/CQ, CDS |
 | Biobanque | tous | toutes (dont validation des inventaires) | SL, CDS, RQ/CQ, RSR, TL, AS |
 | Automates | Suivi en temps réel, Messages reçus | toutes | SL, CDS, RQ/CQ, RSR, TL, AS |
 | | Configuration | toutes | SL, RQ/CQ, CDS |
@@ -543,6 +543,15 @@ seuil, plaque ou flowcell…) et la liste des échantillons analysés, avec un b
     du même domaine.
   - *Collections* : parcours ordonnés (ex. « Initiation à la bioinformatique ») avec progression personnelle
     (x / n terminés), bouton « Commencer / Reprendre » et passage automatique au support suivant en fin de vidéo.
+  - *Quiz et classements* (bouton sur la médiathèque) : SL, RSR, RQ/CQ et CDS créent un quiz (domaine, niveau,
+    consignes, support à consulter avant, durée limite, seuil de réussite, nombre de tentatives — 0 = illimitées —,
+    ordre aléatoire, correction montrée ou non, dates d'ouverture / clôture) puis ses questions : énoncé, image
+    facultative, **réponses une par ligne, la ou les bonnes précédées de « * »** (plusieurs « * » = choix multiples),
+    points, explication. Le quiz reste un brouillon invisible tant que « publié » n'est pas coché.
+    Tous les utilisateurs le passent : chronomètre (envoi automatique à la fin du temps ; un envoi hors délai est
+    noté 0), correction en tout ou rien par question, score et correction détaillée. **Classement** par quiz
+    (meilleure participation de chacun, puis la plus rapide) et **classement général** (somme des meilleurs scores) ;
+    les gestionnaires voient les questions et exportent les résultats en CSV.
   - *Gestion* (SL, RSR, RQ/CQ, CDS) : boutons « Ajouter un support », « Collections », « Domaines », « Gérer les
     supports » ; champs langue, mots-clés, vignette, « à la une », « publié ». Les autres rôles consultent.
   - **Lecteurs intégrés** : tout support se lit dans MYCOGEN, sans ouvrir d'autre application :
@@ -662,8 +671,10 @@ Rôle), journal d'activité (audit), support, utilisateurs.
 
 **Signature des utilisateurs** (Administration → Utilisateurs & rôles → fiche de l'utilisateur, bloc « poste, profil
 et signature ») : téléverser l'image de la signature manuscrite (PNG à fond transparent de préférence, 2 Mo maximum)
-et, si besoin, la mention imprimée dessous (par défaut : nom et poste). La signature est apposée :
-- sur le compte rendu et la fiche paillasse, dans le bloc du validateur, dès qu'un résultat est validé ;
+et, si besoin, la mention imprimée dessous (par défaut : nom et poste). La signature est apposée **sur le nom** du
+signataire (superposée, centrée) :
+- sur le compte rendu, la fiche paillasse et la fiche QuantiFERON, dans le bloc du validateur, dès qu'un résultat
+  est validé ;
 - sur les documents qualité et communiqués approuvés (module SGQ → DQ).
 
 La page Validation affiche la signature de l'utilisateur connecté, ou signale qu'il n'en a pas.
@@ -837,6 +848,7 @@ L'export JSON de l'ancien LIMS (fiches patients) est importé par :
 | 11/12/2026 | Liste des échantillons : colonne « Patient » en double retirée |
 | 14/12/2026 | Fiche de résultats QuantiFERON : mention « Résultat non validé » retirée |
 | 14/12/2026 | Enregistrement : volume (mL), précision réservée au type « Autres » ; SGQ : sous-module Non-conformités (signalement par tous, traitement par la qualité) |
+| 18/12/2026 | Signature apposée sur le nom du signataire ; MycoLearn : quiz (chronomètre, correction automatique) et classements par quiz et général |
 
 ---
 

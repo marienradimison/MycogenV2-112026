@@ -556,3 +556,150 @@ class LearningActivity(models.Model):
         if self.completed:
             return 100
         return int(min(self.position / self.duration, 1) * 100) if self.duration else 0
+
+
+# ---------------------------------------------------------------------------
+# MycoLearn : quiz et classements
+# ---------------------------------------------------------------------------
+
+class Quiz(LimsModel):
+    """Quiz MycoLearn : questions à choix, correction automatique, classement des participants."""
+
+    url_base = "research:quiz"
+
+    title = models.CharField("titre", max_length=200)
+    domain = models.ForeignKey(LearningDomain, verbose_name="domaine", on_delete=models.SET_NULL, null=True,
+                               blank=True, related_name="quizzes")
+    level = models.CharField("niveau", max_length=3, choices=LearningResource.LEVELS, default="BEG")
+    description = models.TextField("consignes", blank=True)
+    resource = models.ForeignKey(LearningResource, verbose_name="support associé", on_delete=models.SET_NULL,
+                                 null=True, blank=True, related_name="quizzes",
+                                 help_text="Support à consulter avant le quiz (facultatif)")
+    time_limit_min = models.PositiveSmallIntegerField("durée limite (min)", null=True, blank=True,
+                                                      help_text="Vide = sans limite de temps")
+    pass_mark = models.PositiveSmallIntegerField("seuil de réussite (%)", default=50)
+    max_attempts = models.PositiveSmallIntegerField("tentatives autorisées", default=1,
+                                                    help_text="0 = illimitées ; le classement retient la meilleure")
+    shuffle = models.BooleanField("questions dans un ordre aléatoire", default=False)
+    show_answers = models.BooleanField("montrer la correction après envoi", default=True)
+    opens_at = models.DateTimeField("ouvert à partir du", null=True, blank=True)
+    closes_at = models.DateTimeField("clôturé le", null=True, blank=True)
+    published = models.BooleanField("publié", default=False,
+                                    help_text="Cocher une fois les questions prêtes : le quiz devient visible de tous")
+
+    class Meta:
+        verbose_name = "quiz MycoLearn"
+        verbose_name_plural = "quiz MycoLearn"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def is_open(self):
+        now = timezone.now()
+        return (self.published and (not self.opens_at or self.opens_at <= now)
+                and (not self.closes_at or now < self.closes_at))
+
+    @property
+    def max_score(self):
+        return sum(q.points for q in self.questions.all())
+
+
+class QuizQuestion(LimsModel):
+    """Question d'un quiz : réponses proposées une par ligne, les bonnes précédées de « * »."""
+
+    url_base = "research:quizquestion"
+
+    quiz = models.ForeignKey(Quiz, verbose_name="quiz", on_delete=models.CASCADE, related_name="questions")
+    order = models.PositiveSmallIntegerField("rang", default=1)
+    text = models.TextField("question")
+    image = models.ImageField("image", upload_to="mycolearn/quiz/", blank=True,
+                              help_text="Photo de lame, schéma… (facultatif)")
+    choices = models.TextField("réponses proposées",
+                               help_text="Une réponse par ligne ; faire précéder la ou les bonnes réponses de « * ». "
+                                         "Plusieurs « * » = question à choix multiples.")
+    points = models.PositiveSmallIntegerField("points", default=1)
+    explanation = models.TextField("explication", blank=True, help_text="Affichée avec la correction")
+
+    class Meta:
+        verbose_name = "question de quiz"
+        verbose_name_plural = "questions de quiz"
+        ordering = ["quiz", "order", "id"]
+
+    def __str__(self):
+        return f"{self.order}. {self.text[:80]}"
+
+    @property
+    def options(self):
+        """[(texte, bonne réponse ?)] dans l'ordre saisi."""
+        out = []
+        for line in self.choices.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            correct = line.startswith("*")
+            out.append((line.lstrip("*").strip(), correct))
+        return out
+
+    @property
+    def correct_indexes(self):
+        return {i for i, (_, ok) in enumerate(self.options) if ok}
+
+    @property
+    def multiple(self):
+        return len(self.correct_indexes) > 1
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        opts = self.options
+        if len(opts) < 2:
+            raise ValidationError({"choices": "Proposez au moins deux réponses (une par ligne)."})
+        if not any(ok for _, ok in opts):
+            raise ValidationError({"choices": "Marquez au moins une bonne réponse avec « * » en début de ligne."})
+
+    def is_right(self, picked):
+        """Tout ou rien : la sélection doit être exactement l'ensemble des bonnes réponses."""
+        return set(picked) == self.correct_indexes
+
+
+class QuizAttempt(models.Model):
+    """Participation d'un utilisateur à un quiz (réponses, score, durée)."""
+
+    quiz = models.ForeignKey(Quiz, verbose_name="quiz", on_delete=models.CASCADE, related_name="attempts")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="participant", on_delete=models.CASCADE,
+                             related_name="quiz_attempts")
+    started_at = models.DateTimeField("commencé le", default=timezone.now)
+    submitted_at = models.DateTimeField("envoyé le", null=True, blank=True)
+    answers = models.JSONField("réponses", default=dict, blank=True)   # {id question: [index des réponses]}
+    order = models.JSONField("ordre des questions", default=list, blank=True)
+    score = models.PositiveSmallIntegerField("points obtenus", default=0)
+    max_score = models.PositiveSmallIntegerField("points possibles", default=0)
+    late = models.BooleanField("envoyé hors délai", default=False)
+
+    class Meta:
+        verbose_name = "participation à un quiz"
+        verbose_name_plural = "participations aux quiz"
+        ordering = ["-started_at"]
+
+    def __str__(self):
+        return f"{self.quiz} — {self.user}"
+
+    @property
+    def percent(self):
+        return round(100 * self.score / self.max_score) if self.max_score else 0
+
+    @property
+    def passed(self):
+        return self.submitted_at is not None and self.percent >= self.quiz.pass_mark
+
+    @property
+    def duration_s(self):
+        return int((self.submitted_at - self.started_at).total_seconds()) if self.submitted_at else None
+
+    @property
+    def deadline(self):
+        if not self.quiz.time_limit_min:
+            return None
+        from datetime import timedelta
+        return self.started_at + timedelta(minutes=self.quiz.time_limit_min)

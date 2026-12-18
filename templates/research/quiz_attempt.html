@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% load lims %}
+{% block title %}Résultat — {{ quiz.title }}{% endblock %}
+{% block content %}
+<div class="page-title">
+  {% include "generic/_back.html" with fallback=back_url %}
+  <div class="icon"><i class="bi bi-clipboard-check"></i></div>
+  <div>
+    <div class="small text-muted"><a href="{{ back_url }}">{{ quiz.title }}</a></div>
+    <h1>Résultat de {{ participant }}</h1>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body d-flex flex-wrap gap-4 align-items-center">
+    <div class="quiz-score {% if attempt.passed %}ok{% else %}ko{% endif %}">{{ attempt.percent }}&nbsp;%</div>
+    <div>
+      <div class="fs-5 fw-semibold">{{ attempt.score }} / {{ attempt.max_score }} point{{ attempt.max_score|pluralize }}
+        — {% if attempt.passed %}<span class="text-success">réussi</span>{% else %}<span class="text-danger">non réussi</span>{% endif %}
+        <span class="small text-muted">(seuil {{ quiz.pass_mark }} %)</span></div>
+      <div class="small text-muted">Envoyé le {{ attempt.submitted_at|date:"d/m/Y à H:i" }} · durée {{ duration }}
+        {% if rank %} · rang {{ rank }} / {{ n_board }} au classement{% endif %}</div>
+      {% if attempt.late %}<div class="small text-danger fw-semibold">Envoyé après la limite de temps : participation notée 0.</div>{% endif %}
+    </div>
+    <a class="btn btn-outline-primary ms-auto" href="{{ back_url }}"><i class="bi bi-trophy"></i> Voir le classement</a>
+  </div>
+</div>
+
+{% if show %}
+  {% for r in rows %}
+  <div class="card mb-2 quiz-question {% if r.right %}border-success{% else %}border-danger{% endif %}">
+    <div class="card-body py-2">
+      <div class="d-flex gap-2 mb-1">
+        <span class="badge {% if r.right %}text-bg-success{% else %}text-bg-danger{% endif %} align-self-start"><i class="bi {% if r.right %}bi-check-lg{% else %}bi-x-lg{% endif %}"></i> {{ forloop.counter }}</span>
+        <div class="fw-semibold flex-grow-1">{{ r.q.text|linebreaksbr }}</div>
+        <span class="small text-muted text-nowrap">{% if r.right %}{{ r.q.points }}{% else %}0{% endif %} / {{ r.q.points }} pt{{ r.q.points|pluralize }}</span>
+      </div>
+      {% if r.q.image %}<img class="quiz-image mb-2" src="{{ r.q.image.url }}" alt="">{% endif %}
+      <ul class="list-unstyled mb-1 ms-1">
+        {% for o in r.options %}
+        <li class="{% if o.correct %}text-success fw-semibold{% elif o.picked %}text-danger{% endif %}">
+          <i class="bi {% if o.picked %}bi-check-square{% else %}bi-square{% endif %}"></i> {{ o.text }}
+          {% if o.correct %}<span class="small">(bonne réponse)</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% if r.q.explanation %}<div class="small text-muted"><i class="bi bi-lightbulb"></i> {{ r.q.explanation|linebreaksbr }}</div>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+{% else %}
+  <div class="alert alert-light border">La correction détaillée de ce quiz n'est pas communiquée aux participants.</div>
+{% endif %}
+{% endblock %}
