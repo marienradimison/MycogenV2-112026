@@ -236,52 +236,67 @@ class QualityDocument(LimsModel):
 
 
 class NonConformity(LimsModel):
-    """Non-conformité signalée par un utilisateur (échantillon, matériel, procédure, réactif…), puis traitée par la
-    qualité : analyse des causes, action corrective, clôture."""
+    """Fiche de non-conformité (formulaire MYC-FIC 001/02) : déclaration par un utilisateur, puis actions correctives /
+    préventives, vérification et validation signée par la qualité."""
 
     url_base = "quality:nonconformity"
 
-    CATEGORIES = [
-        ("SAMPLE", "Échantillon (prélèvement, transport, réception)"), ("EQUIPMENT", "Matériel / équipement"),
-        ("PROCEDURE", "Procédure / mode opératoire"), ("REAGENT", "Réactif / consommable"),
-        ("ENVIRONMENT", "Locaux / environnement"), ("SAFETY", "Hygiène et sécurité"),
-        ("DOCUMENT", "Documentation / enregistrement"), ("RESULT", "Résultat / compte rendu"),
-        ("IT", "Informatique (MYCOGEN, réseau)"), ("OTHER", "Autre"),
+    SOURCES = [
+        ("BUILDING", "Bâtiments et sécurité"), ("SAMPLE", "Échantillons"), ("FORM", "Formulaire"),
+        ("EQUIPMENT", "Équipement"), ("SUPPLY", "Approvisionnement et gestion des stocks"), ("REAGENT", "Réactif"),
+        ("IT", "Gestion de l'information (SIL)"), ("PROCEDURE", "Non-respect d'une procédure"),
+        ("CLAIM", "Réclamations clients"), ("AUDIT_INT", "Audit interne"), ("AUDIT_EXT", "Audit externe"),
+        ("IMPROVEMENT", "Amélioration continue"), ("OTHER", "Autres (préciser)"),
     ]
-    SEVERITIES = [("MINOR", "Mineure"), ("MAJOR", "Majeure"), ("CRITICAL", "Critique")]
+    RISKS = [("CRITICAL", "Grave"), ("MAJOR", "Moyen"), ("MINOR", "Faible")]
     STATUS = [("OPEN", "Signalée"), ("IN_PROGRESS", "En traitement"), ("CLOSED", "Clôturée"),
               ("REJECTED", "Non retenue")]
-    TREATMENT_FIELDS = ["status", "assigned_to", "root_cause", "corrective_action", "due_on", "closed_on",
-                        "closing_comment"]
+    VERIFICATION = [("OK", "Satisfaisante"), ("PARTIAL", "Partiellement satisfaisante"), ("KO", "Insatisfaisante")]
 
     code = models.CharField("n° de non-conformité", max_length=20, unique=True, blank=True, editable=False)
-    detected_on = models.DateField("date de constat", default=timezone.localdate)
-    category = models.CharField("catégorie", max_length=11, choices=CATEGORIES)
-    severity = models.CharField("gravité", max_length=8, choices=SEVERITIES, default="MINOR")
-    title = models.CharField("objet", max_length=200, help_text="Résumé en une ligne")
-    description = models.TextField("description", help_text="Ce qui a été constaté : quoi, où, quand, qui")
+    detected_on = models.DateField("date", default=timezone.localdate)
+    reported_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="nom (déclarant)",
+                                    on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="reported_nonconformities")
+    process = models.CharField("processus ou structure concerné", max_length=200, blank=True)
+    category = models.CharField("source", max_length=11, choices=SOURCES)
+    source_other = models.CharField("autre source (préciser)", max_length=200, blank=True)
+    title = models.CharField("objet", max_length=200, blank=True)   # anciennes déclarations (hors formulaire officiel)
+    description = models.TextField("description détaillée de la non-conformité")
+    root_cause = models.TextField("cause de la non-conformité", blank=True)
+    severity = models.CharField("risque de la NC sur la qualité", max_length=8, choices=RISKS, default="MINOR")
+    # Actions immédiates
+    immediate_taken = models.BooleanField("action immédiate", default=False)
+    immediate_action = models.TextField("laquelle / lesquelles", blank=True)
+    immediate_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="réalisée par", on_delete=models.SET_NULL,
+                                     null=True, blank=True, related_name="+")
+    immediate_on = models.DateField("réalisée le", null=True, blank=True)
+    # Compléments MYCOGEN (traçabilité)
     sample = models.ForeignKey("core.Sample", verbose_name="échantillon concerné", on_delete=models.SET_NULL,
                                null=True, blank=True, related_name="nonconformities")
     equipment = models.ForeignKey(Equipment, verbose_name="matériel concerné", on_delete=models.SET_NULL,
                                   null=True, blank=True, related_name="nonconformities")
     item_reference = models.CharField("réactif / document / lot concerné", max_length=120, blank=True,
                                       help_text="Ex. kit Xpert lot 1234, SOP MYC-SOP-012")
-    immediate_action = models.TextField("action immédiate", blank=True,
-                                        help_text="Ce qui a été fait sur le moment (isolement, reprise, information…)")
     attachment = models.FileField("pièce jointe", upload_to="quality/nonconformities/%Y/", blank=True,
                                   help_text="Photo, document…")
-    reported_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="signalée par", on_delete=models.SET_NULL,
-                                    null=True, blank=True, related_name="reported_nonconformities")
     # Traitement (qualité)
-    status = models.CharField("statut", max_length=11, choices=STATUS, default="OPEN")
-    assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="responsable du traitement",
+    corrective_action = models.TextField("actions correctives", blank=True)
+    preventive_action = models.TextField("actions préventives", blank=True)
+    due_on = models.DateField("délai", null=True, blank=True)
+    assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="responsable des actions",
                                     on_delete=models.SET_NULL, null=True, blank=True,
                                     related_name="assigned_nonconformities")
-    root_cause = models.TextField("analyse des causes", blank=True)
-    corrective_action = models.TextField("action corrective / préventive", blank=True)
-    due_on = models.DateField("échéance", null=True, blank=True)
+    verification_action = models.TextField("action vérifiée", blank=True)
+    verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="responsable de la vérification",
+                                    on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    verification_result = models.CharField("résultat de la vérification", max_length=7, choices=VERIFICATION, blank=True)
+    verified_on = models.DateField("date de la vérification", null=True, blank=True)
+    status = models.CharField("statut", max_length=11, choices=STATUS, default="OPEN")
     closed_on = models.DateField("date de clôture", null=True, blank=True)
-    closing_comment = models.TextField("vérification de l'efficacité / commentaire de clôture", blank=True)
+    validated_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="validée par (superviseur)",
+                                     on_delete=models.SET_NULL, null=True, blank=True, editable=False, related_name="+")
+    validated_at = models.DateTimeField("validée le", null=True, blank=True, editable=False)
 
     class Meta:
         verbose_name = "non-conformité"
@@ -289,7 +304,13 @@ class NonConformity(LimsModel):
         ordering = ["-detected_on", "-id"]
 
     def __str__(self):
-        return f"{self.code} — {self.title}"
+        return f"{self.code} — {self.label}"
+
+    @property
+    def label(self):
+        """Résumé d'une ligne : objet (anciennes déclarations) ou début de la description."""
+        from django.utils.text import Truncator
+        return self.title or Truncator(" ".join(self.description.split())).chars(80)
 
     def save(self, *args, **kwargs):
         from django.db import transaction
@@ -312,3 +333,12 @@ class NonConformity(LimsModel):
     @property
     def due_state(self):
         return due_state(self.due_on) if self.is_open else None
+
+    @property
+    def can_be_validated(self):
+        """Le superviseur valide une fiche dont le traitement est terminé."""
+        return not self.is_open and self.validated_at is None
+
+    def validate(self, user):
+        self.validated_by, self.validated_at, self.updated_by = user, timezone.now(), user
+        self.save()

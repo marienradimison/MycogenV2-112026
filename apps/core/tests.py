@@ -892,24 +892,52 @@ class VolumePrecisionNonConformityTests(TestCase):
         s = Sample.objects.create(requested_analyses=[])
         self.client.force_login(tl)
         form = self.client.get(reverse("quality:nonconformity_create") + f"?sample={s.pk}&category=SAMPLE")
-        self.assertNotIn("corrective_action", form.context["form"].fields)     # signalement sans traitement
-        r = self.client.post(reverse("quality:nonconformity_create"), {
-            "detected_on": "2026-12-14", "category": "SAMPLE", "severity": "MAJOR", "title": "Tube fêlé",
-            "description": "Tube reçu fêlé, fuite partielle", "sample": s.pk, "reported_by": tl.pk})
-        self.assertEqual(r.status_code, 302)
+        titles = [title for title, _ in form.context["form"].sections()]
+        self.assertEqual(titles[2:], ["Actions immédiates", "Actions correctives et préventives (AC / AP)",
+                                      "Compléments (facultatif)"])
+        self.assertNotIn("verification_result", form.context["form"].fields)   # vérification : qualité seulement
+        url = reverse("quality:nonconformity_create")
+        data = {"detected_on": "2026-12-14", "reported_by": tl.pk, "process": "Réception", "category": "OTHER",
+                "description": "Tube reçu fêlé, fuite partielle", "root_cause": "Transport", "severity": "MAJOR",
+                "immediate_taken": "True", "sample": s.pk}
+        errors = self.client.post(url, data).context["form"].errors
+        self.assertEqual(set(errors), {"source_other", "immediate_action"})    # « Autres » et « Oui » : à préciser
+        data.update(category="SAMPLE", immediate_action="Tube isolé", immediate_by=tl.pk, immediate_on="2026-12-14",
+                    corrective_action="Nouveau prélèvement", due_on="2026-12-20", assigned_to=tl.pk)
+        self.assertEqual(self.client.post(url, data).status_code, 302)
         nc = NonConformity.objects.get()
         self.assertRegex(nc.code, r"^NC-\d{2}-0001$")
         self.assertEqual((nc.status, nc.reported_by, nc.sample), ("OPEN", tl, s))
+        self.assertEqual((nc.corrective_action, nc.assigned_to), ("Nouveau prélèvement", tl))
         self.assertEqual(self.client.get(reverse("quality:nonconformity_update", args=[nc.pk])).status_code, 403)
+        validate = reverse("quality:nonconformity_validate", args=[nc.pk])
+        self.assertEqual(self.client.post(validate).status_code, 403)
         self.assertContains(self.client.get("/m/quality/"), "Non-conformités")             # sous-module SGQ visible
+        self.assertContains(self.client.get(reverse("quality:nonconformity_list")), "Tube reçu fêlé")
+        sheet_url = reverse("quality:nonconformity_sheet", args=[nc.pk])
+        self.assertContains(self.client.get(nc.get_absolute_url()), sheet_url + "?format=pdf")
+        sheet = self.client.get(sheet_url)                                     # fiche téléchargeable par tous
+        for text in ("MYC-FIC 001/02", nc.code, "Réception", "Tube isolé", '<span class="chk on"></span>Échantillons',
+                     '<span class="chk on"></span>Moyen', "échantillon " + s.code):
+            self.assertContains(sheet, text)
         self.client.force_login(self.admin)
         url = reverse("quality:nonconformity_update", args=[nc.pk])
-        data = {"detected_on": "2026-12-14", "category": "SAMPLE", "severity": "MAJOR", "title": "Tube fêlé",
-                "description": "Tube reçu fêlé", "sample": s.pk, "reported_by": tl.pk, "status": "CLOSED"}
+        self.client.post(validate)
+        nc.refresh_from_db()
+        self.assertIsNone(nc.validated_at)                                     # traitement non terminé
+        data.update(status="CLOSED", corrective_action="")
         r = self.client.post(url, data)
-        self.assertIn("corrective_action", r.context["form"].errors)          # clôture : action corrective requise
-        self.client.post(url, dict(data, corrective_action="Rappel des consignes de transport au CDT"))
+        self.assertIn("corrective_action", r.context["form"].errors)          # clôture : action requise
+        data.update(preventive_action="Rappel des consignes de transport", verification_result="OK")
+        self.client.post(url, data)
         nc.refresh_from_db()
         self.assertEqual(nc.status, "CLOSED")
         self.assertIsNotNone(nc.closed_on)
+        self.client.post(validate)
+        nc.refresh_from_db()
+        self.assertEqual(nc.validated_by, self.admin)
+        self.assertContains(self.client.get(sheet_url), '<span class="chk on"></span>Satisfaisante')
+        self.client.post(url, dict(data, process="Transport", closed_on="2026-12-15"))
+        nc.refresh_from_db()
+        self.assertIsNone(nc.validated_at)                                     # modification : signature annulée
         self.assertContains(self.client.get(s.get_absolute_url()), "Non-conformité")

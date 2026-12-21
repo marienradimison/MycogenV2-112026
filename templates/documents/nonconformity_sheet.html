@@ -1,0 +1,93 @@
+{% extends "documents/_base.html" %}{% load lims %}
+{% block title %}Fiche de non-conformité {{ nc.code }}{% endblock %}
+{% block sheet %}
+<style>
+  /* Reproduction du formulaire MYC-FIC 001/02 : une page A4, qui s'allonge si les textes sont longs */
+  @page { size: A4; margin: 9mm 9mm 12mm;
+    @bottom-left { content: "Pages " counter(page) " sur " counter(pages); font: italic 9pt Arial, sans-serif; } }
+  .nc { font-family: Arial, Helvetica, sans-serif; font-size: 9.4pt; line-height: 1.22; color: #000; }
+  .nc table { width: 100%; border-collapse: collapse; margin-bottom: 3mm; }
+  .nc td, .nc th { border: 1px solid #000; padding: .7mm 2mm; vertical-align: top; text-align: left; font-weight: 400; }
+  .nc .bar { background: #bfbfbf; font-weight: 700; break-after: avoid; }
+  .nc .c { text-align: center; } .nc .b { font-weight: 700; }
+  .nc .head td { vertical-align: middle; }
+  .nc .head img { width: 30mm; display: block; margin: 0 auto 1mm; }
+  .nc .head .unit { font-size: 7.6pt; font-weight: 700; text-align: center; }
+  .nc .head .cnrm { font-size: 5.8pt; text-align: center; }
+  .nc .text { white-space: pre-line; overflow-wrap: anywhere; min-height: 11mm; }
+  .nc .row { display: flex; justify-content: space-between; gap: 6mm; }
+  .nc .opt { display: block; margin: .5mm 0; }
+  .nc .inline .opt { display: inline-block; margin: 0 9mm 0 0; }
+  .nc .chk { width: 11px; height: 11px; line-height: 9px; font-size: 9px; border-radius: 0; border-width: 1px; margin-right: 1.2mm; }
+  .nc .sig-on-name { margin-left: 12mm; }
+  .nc .sig-on-name > img { max-height: 17mm; max-width: 55mm; }
+  .nc .signed { min-height: 10mm; align-items: center; }
+</style>
+<div class="sheet nc">
+  <table class="head">
+    <tr><td rowspan="2" style="width:32%"><img src="{{ ASSET }}img/Logo_ipm.png" alt="Institut Pasteur de Madagascar">
+        <div class="unit">UNITE DES MYCOBACTERIES</div><div class="cnrm">Centre National de Référence des Mycobactéries (CNRM)</div></td>
+      <td class="c b" style="background:#d9d9d9">FICHE</td>
+      <td style="width:28%">Numéro : MYC-FIC 001/02<br>REF# : MYC-PRO 007/01</td></tr>
+    <tr><td class="c b">FICHE DE NON-CONFORMITE</td>
+      <td>Application : 23/03/2026<br>Version : 02<br>Révision : 23/03/2028</td></tr>
+  </table>
+
+  <table>
+    <tr><td colspan="3"><div class="row"><span>Date : <b>{{ nc.detected_on|date:"d/m/Y" }}</b></span><span>Non-conformité N° : <b>{{ nc.code }}</b></span></div></td></tr>
+    <tr><td colspan="3">Nom : <b>{% if nc.reported_by %}{{ nc.reported_by.get_full_name|default:nc.reported_by.username }}{% endif %}</b></td></tr>
+    <tr><td colspan="3">Processus ou structure concerné : <b>{{ nc.process }}</b></td></tr>
+    <tr><td colspan="3" class="bar">Source :</td></tr>
+    <tr>{% for col in sources %}<td>{% for label, on in col %}<span class="opt"><span class="chk{% if on %} on{% endif %}"></span>{{ label }}</span>{% endfor %}</td>{% endfor %}</tr>
+    <tr><td colspan="3"><span class="chk{% if nc.category == 'OTHER' %} on{% endif %}"></span>Autres (préciser) : <b>{{ nc.source_other }}</b></td></tr>
+  </table>
+
+  <table>
+    <tr><td class="bar">Description détaillée de la non-conformité :</td></tr>
+    <tr><td><div class="text">{% if nc.title %}{{ nc.title }}
+{% endif %}{{ nc.description }}</div>
+      {% if nc.sample %}<div><i>Concerne :</i> échantillon {{ nc.sample.code }}</div>{% endif %}
+      {% if nc.equipment %}<div><i>Matériel :</i> {{ nc.equipment }}</div>{% endif %}
+      {% if nc.item_reference %}<div><i>Réactif / document / lot :</i> {{ nc.item_reference }}</div>{% endif %}</td></tr>
+  </table>
+
+  <table>
+    <tr><td class="bar">Cause de la non-conformité</td></tr>
+    <tr><td><div class="text">{{ nc.root_cause }}</div></td></tr>
+    <tr><td class="inline">Risque de la NC sur la qualité : &nbsp; {% for label, on in risks %}<span class="opt"><span class="chk{% if on %} on{% endif %}"></span>{{ label }}</span>{% endfor %}</td></tr>
+  </table>
+
+  <table>
+    <tr><td class="bar">Actions immédiates</td></tr>
+    <tr><td><span class="opt"><span class="chk{% if not nc.immediate_taken %} on{% endif %}"></span>Non</span>
+      <span class="opt"><span class="chk{% if nc.immediate_taken %} on{% endif %}"></span>Oui – Laquelle(s)</span>
+      <div class="text">{{ nc.immediate_action }}</div></td></tr>
+    <tr><td>Réalisé par : <b>{% if nc.immediate_by %}{{ nc.immediate_by.get_full_name|default:nc.immediate_by.username }}{% endif %}</b>
+      <div class="row signed" style="justify-content:flex-start;gap:20mm"><span>Le : <b>{{ nc.immediate_on|date:"d/m/Y" }}</b></span>
+        <span>Signature : {% if sign_immediate %}<span class="sig-on-name">{{ nc.immediate_by.get_full_name|default:nc.immediate_by.username }}{% signature nc.immediate_by "nc-signature" %}</span>{% endif %}</span></div></td></tr>
+  </table>
+
+  <table>
+    <tr><td class="bar" colspan="2">Actions correctives et préventives (AC / AP)</td></tr>
+    <tr><td style="width:50%"><span class="chk{% if nc.corrective_action %} on{% endif %}"></span><b>Actions correctives</b><div class="text">{{ nc.corrective_action }}</div></td>
+      <td><span class="chk{% if nc.preventive_action %} on{% endif %}"></span><b>Actions préventives</b><div class="text">{{ nc.preventive_action }}</div></td></tr>
+    <tr><td colspan="2"><div class="row"><span><b>Délais :</b> {{ nc.due_on|date:"d/m/Y" }}</span>
+      <span style="width:50%"><b>Responsable :</b> {% if nc.assigned_to %}{{ nc.assigned_to.get_full_name|default:nc.assigned_to.username }}{% endif %}</span></div></td></tr>
+  </table>
+
+  <table>
+    <tr><td class="bar" colspan="4">Vérification et contrôle de remise en conformité</td></tr>
+    <tr><th class="c b" style="width:31%">Action</th><th class="c b" style="width:22%">Responsable</th><th class="c b">Résultat</th><th class="c b" style="width:16%">Date</th></tr>
+    <tr><td><div class="text">{{ nc.verification_action }}</div></td>
+      <td>{% if nc.verified_by %}{{ nc.verified_by.get_full_name|default:nc.verified_by.username }}{% endif %}</td>
+      <td>{% for label, on in results %}<span class="opt"><span class="chk{% if on %} on{% endif %}"></span>{{ label }}</span>{% endfor %}</td>
+      <td class="c">{{ nc.verified_on|date:"d/m/Y" }}</td></tr>
+  </table>
+
+  <table style="margin-bottom:0;break-inside:avoid">
+    <tr><td>Validation du superviseur le : <b>{{ nc.validated_at|date:"d/m/Y" }}</b></td></tr>
+    <tr><td><div class="row signed"><span>Par : <b>{% if nc.validated_by %}{{ nc.validated_by.get_full_name|default:nc.validated_by.username }}{% endif %}</b></span>
+      <span style="width:42%">Signature : {% if nc.validated_at and nc.validated_by %}<span class="sig-on-name">{{ nc.validated_by.get_full_name|default:nc.validated_by.username }}{% signature nc.validated_by "nc-signature" %}</span>{% endif %}</span></div></td></tr>
+  </table>
+</div>
+{% endblock %}

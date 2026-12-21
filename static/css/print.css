@@ -98,7 +98,7 @@ table.results td { padding: 5px 4px; border-bottom: 1px solid #e2e2e2; vertical-
 .val-comment .txt { border: 1px solid #ccc; border-radius: 5px; min-height: 9mm; margin-top: 3px; padding: 3px 6px;
   font-size: 8pt; font-style: italic; background: #fbfbfb; }
 /* Compte rendu épuré : pas de contours, logo IPM dans l'en-tête */
-.ipm-logo { height: 50px; width: auto; display: block; }
+.ipm-logo { width: 34mm; height: 22mm; object-fit: contain; object-position: right center; display: block; }   /* même taille que sur la fiche QFT */
 body.report .box { border: 0; border-radius: 0; padding: 4px 0 10px; border-bottom: 1px solid #e3e3e3; }
 body.report .cols.two .box { border-bottom: 0; }
 body.report .box h3 { font-size: 9.6pt; color: #12303a; border-bottom: 1.6px solid #12303a; padding-bottom: 3px; }

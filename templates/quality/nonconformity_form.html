@@ -1,0 +1,49 @@
+{% extends "base.html" %}{% load lims %}
+{% block title %}{% if object %}Modifier {{ object }}{% else %}Déclarer une non-conformité{% endif %}{% endblock %}
+{% block content %}
+<div class="page-title">
+  {% crud_url crud 'list' as list_url %}{% if object.pk %}{% include "generic/_back.html" with fallback=object.get_absolute_url %}{% else %}{% include "generic/_back.html" with fallback=list_url %}{% endif %}
+  <div class="icon"><i class="bi {{ crud.icon }}"></i></div>
+  <div>
+    <div class="small text-muted"><a href="{{ list_url }}">{{ crud.title }}</a> · formulaire MYC-FIC 001/02</div>
+    <h1>{% if object %}Modifier {{ object }}{% else %}Déclarer une non-conformité{% endif %}</h1>
+  </div>
+</div>
+{% if object.validated_at %}<div class="alert alert-warning"><i class="bi bi-exclamation-triangle"></i> Cette fiche est validée et signée : toute modification annule la validation du superviseur.</div>{% endif %}
+<form method="post" enctype="multipart/form-data" class="lims-form" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>{% endif %}
+  {% for title, fields in form.sections %}
+  <div class="card mb-3">
+    <div class="card-header">{{ title }}</div>
+    <div class="card-body"><div class="row g-3">
+      {% for field in fields %}
+      <div class="{% if field.widget_type == 'textarea' %}col-12{% else %}col-md-6 col-xl-4{% endif %} field-{{ field.name }}">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+        {{ field }}
+        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+        {{ field.errors }}
+      </div>
+      {% endfor %}
+    </div></div>
+  </div>
+  {% endfor %}
+  <div class="d-flex gap-2 mb-4">
+    <button class="btn btn-primary"><i class="bi bi-check-lg"></i> Enregistrer</button>
+    <a class="btn btn-light" href="{% if object %}{{ object.get_absolute_url }}{% else %}{{ list_url }}{% endif %}">Annuler</a>
+  </div>
+</form>
+<script>
+(function () {
+  function bind(id, value, names) {     // champs affichés selon la réponse (contrôlés aussi par le serveur)
+    var src = document.getElementById(id);
+    function sync() {
+      names.forEach(function (n) { document.querySelector(".field-" + n).hidden = src.value !== value; });
+    }
+    src.addEventListener("change", sync); sync();
+  }
+  bind("id_category", "OTHER", ["source_other"]);
+  bind("id_immediate_taken", "True", ["immediate_by", "immediate_on", "immediate_action"]);
+})();
+</script>
+{% endblock %}
