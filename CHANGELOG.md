@@ -40,6 +40,33 @@ des inventaires pour les rôles SL et MB).
 
 ---
 
+## 2026-12-21 — Non-conformités : formulaire MYC-FIC 001/02 et fiche PDF
+
+Migrations : `quality.0006_formulaire_non_conformite`, `quality.0007_non_conformites_sources`. Après mise à jour :
+`migrate`.
+
+### Ajouté
+
+- **Fiche de non-conformité** téléchargeable en PDF (ou imprimable) pour chaque déclaration, au format du formulaire
+  MYC-FIC 001/02. *Fichiers : `templates/documents/nonconformity_sheet.html`, `apps/quality/views.py`*
+- **Validation du superviseur** : bouton « Valider et signer » (SL, RQ/CQ, CDS) sur une fiche clôturée ou non retenue ;
+  toute modification ultérieure annule la validation.
+
+### Modifié
+
+- **Formulaire** : rubriques du formulaire officiel — processus ou structure concerné, source (13 choix, « Autres » à
+  préciser), description, cause, risque (Grave / Moyen / Faible), action immédiate (Non / Oui, laquelle, par qui,
+  quand), actions correctives et préventives, délai, responsable ; puis, pour la qualité, vérification (action,
+  responsable, résultat, date) et statut.
+  L'objet n'est plus demandé ; échantillon, matériel, lot et pièce jointe restent facultatifs.
+- **Compte rendu des résultats** : logo de l'Institut Pasteur agrandi, à la même taille que sur la fiche QuantiFERON.
+  *Fichier : `static/css/print.css`*
+- **Déclarations existantes** conservées : gravité critique / majeure / mineure → Grave / Moyen / Faible ; locaux,
+  hygiène et sécurité → Bâtiments et sécurité ; documentation → Formulaire ; résultat → Autres ; commentaire de
+  clôture → action vérifiée. *Fichiers : `apps/quality/models.py`, `templates/quality/nonconformity_*.html`*
+
+---
+
 ## 2026-12-18 — Signature apposée sur le nom ; MycoLearn : quiz et classements
 
 Migration : `research.0010_quiz_mycolearn`. Après mise à jour : `migrate` puis `init_mycogen` (droit de passer les

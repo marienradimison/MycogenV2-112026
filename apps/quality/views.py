@@ -1,11 +1,12 @@
 from datetime import timedelta
 
+from django import forms
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db.models import Q
 from django.shortcuts import render
 from django.utils import timezone
 
-from apps.core.crud import Crud
+from apps.core.crud import Crud, field_label
 from apps.core.forms import LimsModelForm, lims_formfield
 
 from .models import SOON_DAYS, Equipment, NonConformity, QualityDocument, RoomAccess
@@ -35,29 +36,79 @@ class DocumentForm(LimsModelForm):
 
 
 class NonConformityForm(LimsModelForm):
-    """Signalement (tous les utilisateurs) ; le traitement (statut, causes, action corrective, clôture) n'apparaît
-    qu'à la modification, réservée à la qualité (SL, RQ/CQ, CDS)."""
+    """Rubriques du formulaire MYC-FIC 001/02. La déclaration (actions correctives et préventives comprises) est
+    ouverte à tous ; la vérification et la clôture n'apparaissent qu'à la modification, réservée à la qualité (SL, RQ/CQ, CDS)."""
 
-    REPORT_FIELDS = ["detected_on", "category", "severity", "title", "description", "sample", "equipment",
-                     "item_reference", "immediate_action", "attachment", "reported_by"]
+    SECTIONS = [
+        ("Déclaration", ["detected_on", "reported_by", "process", "category", "source_other"]),
+        ("Description et cause", ["description", "root_cause", "severity"]),
+        ("Actions immédiates", ["immediate_taken", "immediate_by", "immediate_on", "immediate_action"]),
+        ("Actions correctives et préventives (AC / AP)", ["corrective_action", "preventive_action", "due_on",
+                                                          "assigned_to"]),
+        ("Compléments (facultatif)", ["sample", "equipment", "item_reference", "attachment"]),
+    ]
+    TREATMENT = [
+        ("Vérification et contrôle de remise en conformité", ["verification_action", "verified_by",
+                                                              "verification_result", "verified_on"]),
+        ("Suivi", ["status", "closed_on"]),
+    ]
+
+    immediate_taken = forms.TypedChoiceField(label="Action immédiate", choices=[("False", "Non"), ("True", "Oui")],
+                                             coerce=lambda v: v == "True", empty_value=False, required=False)
 
     class Meta:
         model = NonConformity
-        fields = ["detected_on", "category", "severity", "title", "description", "sample", "equipment",
-                  "item_reference", "immediate_action", "attachment", "reported_by", *NonConformity.TREATMENT_FIELDS]
+        fields = ["detected_on", "reported_by", "process", "category", "source_other", "description", "root_cause",
+                  "severity", "immediate_taken", "immediate_by", "immediate_on", "immediate_action", "sample",
+                  "equipment", "item_reference", "attachment", "corrective_action", "preventive_action", "due_on",
+                  "assigned_to", "verification_action", "verified_by", "verification_result", "verified_on",
+                  "status", "closed_on"]
         formfield_callback = lims_formfield
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if not self.instance.pk:   # nouveau signalement : pas encore de traitement
-            for name in NonConformity.TREATMENT_FIELDS:
-                del self.fields[name]
+        if not self.instance.pk:   # nouvelle déclaration : pas encore de traitement
+            for _, names in self.TREATMENT:
+                for name in names:
+                    del self.fields[name]
+            self.initial["immediate_by"] = self.initial.get("immediate_by") or self.initial.get("reported_by")
+            self.initial["immediate_on"] = self.initial.get("immediate_on") or timezone.localdate()
+
+    def sections(self):
+        for title, names in self.SECTIONS + self.TREATMENT:
+            fields = [self[n] for n in names if n in self.fields]
+            if fields:
+                yield title, fields
 
     def clean(self):
         data = super().clean()
-        if data.get("status") == "CLOSED" and not (data.get("corrective_action") or "").strip():
-            self.add_error("corrective_action", "Indiquez l'action corrective avant de clôturer.")
+        text = {k: (data.get(k) or "").strip() for k in ("source_other", "immediate_action", "corrective_action",
+                                                         "preventive_action")}
+        if data.get("category") == "OTHER":
+            if not text["source_other"]:
+                self.add_error("source_other", "Précisez la source de la non-conformité.")
+        else:
+            data["source_other"] = ""
+        if data.get("immediate_taken"):
+            if not text["immediate_action"]:
+                self.add_error("immediate_action", "Indiquez l'action immédiate réalisée.")
+        else:   # « Non » : les champs masqués ne sont pas conservés
+            data["immediate_action"], data["immediate_by"], data["immediate_on"] = "", None, None
+        if data.get("status") == "CLOSED" and not (text["corrective_action"] or text["preventive_action"]):
+            self.add_error("corrective_action", "Indiquez l'action corrective ou préventive avant de clôturer.")
         return data
+
+    def save(self, commit=True):
+        if self.instance.validated_at and self.changed_data:   # la signature portait sur l'ancien contenu
+            self.instance.validated_by = self.instance.validated_at = None
+        return super().save(commit)
+
+
+def nonconformity_context(obj, request):
+    hidden = {"id", "code", "created_by", "updated_by", "created_at", "updated_at"} | (set() if obj.title else {"title"})
+    names = ["code"] + [f.name for f in obj._meta.concrete_fields if f.name not in hidden]
+    return {"details": [(field_label(NonConformity, n), n) for n in names],
+            "can_sign": obj.can_be_validated and request.user.has_perm("quality.change_nonconformity")}
 
 
 def document_context(obj, request):
@@ -79,9 +130,12 @@ CRUDS = [
         NonConformity, "nonconformity",
         fields=NonConformityForm.Meta.fields,
         form_class=NonConformityForm,
-        list_display=["code", "detected_on", "category", "severity", "title", "sample", "reported_by", "status",
-                      "due_on"],
-        search_fields=["code", "title", "description", "item_reference", "sample__code", "equipment__name",
+        form_template="quality/nonconformity_form.html",
+        detail_template="quality/nonconformity_detail.html",
+        extra_context=nonconformity_context,
+        list_display=["code", "detected_on", ("label", "Description"), "category", "severity", "process",
+                      "reported_by", "status", "due_on"],
+        search_fields=["code", "title", "description", "process", "item_reference", "sample__code", "equipment__name",
                        "reported_by__last_name", "reported_by__first_name", "reported_by__username"],
         list_filter=["status", "category", "severity"],
         date_filters=["detected_on"],
@@ -255,3 +309,47 @@ def document_approve(request, pk):
         log(request.user, "VALIDATE", doc, {"statut": "En vigueur", "commentaire": doc.approval_comment})
         messages.success(request, f"« {doc} » approuvé et signé : il est en vigueur.")
     return redirect(doc.get_absolute_url())
+
+
+@login_required
+@permission_required("quality.view_nonconformity", raise_exception=True)
+def nonconformity_sheet(request, pk):
+    """Fiche de non-conformité remplie, au format du formulaire MYC-FIC 001/02 (HTML imprimable ou PDF)."""
+    from django.shortcuts import get_object_or_404
+
+    from apps.core.pdf import render_document
+
+    nc = get_object_or_404(NonConformity.objects.select_related(
+        "reported_by", "immediate_by", "assigned_to", "verified_by", "validated_by", "sample", "equipment"), pk=pk)
+    labels = dict(NonConformity.SOURCES)
+    columns = [["BUILDING", "SAMPLE", "FORM", "EQUIPMENT"], ["SUPPLY", "REAGENT", "IT", "PROCEDURE"],
+               ["CLAIM", "AUDIT_INT", "AUDIT_EXT", "IMPROVEMENT"]]
+    ctx = {
+        "nc": nc, "back_url": nc.get_absolute_url(),
+        "sources": [[(labels[c], c == nc.category) for c in col] for col in columns],
+        "risks": [(label, code == nc.severity) for code, label in NonConformity.RISKS],
+        "results": [(label, code == nc.verification_result) for code, label in NonConformity.VERIFICATION],
+        # la signature d'une personne n'est apposée que si elle a elle-même saisi la déclaration
+        "sign_immediate": bool(nc.immediate_by_id and nc.immediate_by_id == nc.created_by_id),
+    }
+    return render_document(request, "documents/nonconformity_sheet.html", ctx, f"Fiche_{nc.code}.pdf")
+
+
+@login_required
+@permission_required("quality.change_nonconformity", raise_exception=True)
+def nonconformity_validate(request, pk):
+    """Validation signée du superviseur (POST), une fois la fiche clôturée ou non retenue."""
+    from django.contrib import messages
+    from django.shortcuts import get_object_or_404, redirect
+
+    from apps.core.crud import log
+
+    nc = get_object_or_404(NonConformity, pk=pk)
+    if request.method == "POST":
+        if nc.can_be_validated:
+            nc.validate(request.user)
+            log(request.user, "VALIDATE", nc, {"statut": nc.get_status_display()})
+            messages.success(request, f"Fiche {nc.code} validée et signée.")
+        else:
+            messages.warning(request, "Cette fiche est déjà validée, ou son traitement n'est pas terminé.")
+    return redirect(nc.get_absolute_url())

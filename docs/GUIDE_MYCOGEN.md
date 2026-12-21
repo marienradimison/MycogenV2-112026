@@ -657,13 +657,16 @@ Module « SGQ » de la barre latérale (anciennement « Qualité »), en quatre 
   de l'approbateur est apposée sur la fiche et la version précédente en vigueur de la même référence est archivée.
   Modifier le fichier ou le n° de version d'un document en vigueur le renvoie en brouillon. Tous les rôles consultent
   les documents ; RQ/CQ et MB les créent et les modifient.
-- **Non-conformités** : **tous les utilisateurs** signalent une non-conformité (échantillon, matériel, procédure,
-  réactif / consommable, locaux, hygiène et sécurité, documentation, résultat, informatique…) : date de constat,
-  catégorie, gravité (mineure, majeure, critique), objet, description, échantillon / matériel / réactif ou lot
-  concernés, action immédiate, pièce jointe ; n° automatique `NC-AA-NNNN`. Depuis la fiche d'un échantillon, le
-  bouton **Non-conformité** pré-remplit l'échantillon. SL, RQ/CQ et CDS la traitent : statut (*Signalée* → *En
-  traitement* → *Clôturée* ou *Non retenue*), responsable, analyse des causes, action corrective / préventive
-  (obligatoire pour clôturer), échéance, vérification de l'efficacité ; la date de clôture se remplit seule.
+- **Non-conformités** (formulaire **MYC-FIC 001/02**) : **tous les utilisateurs** déclarent une non-conformité : date,
+  nom, processus ou structure concerné, source (« Autres » à préciser), description détaillée, cause, risque sur la
+  qualité (grave, moyen, faible), action immédiate (non / oui : laquelle, par qui, quand), actions
+  correctives et préventives (délai, responsable) si elles sont déjà connues ; en complément, échantillon,
+  matériel, lot et pièce jointe. N° automatique `NC-AA-NNNN` ; depuis la fiche d'un échantillon, le bouton
+  **Non-conformité** pré-remplit l'échantillon. SL, RQ/CQ et CDS complètent la fiche : actions correctives et
+  préventives (au moins une pour clôturer), vérification (action, responsable, résultat, date) et
+  statut (*Signalée* → *En traitement* → *Clôturée* ou *Non retenue*). Une fois la fiche clôturée ou non retenue,
+  **Valider et signer** appose le nom et la signature du superviseur ; toute modification annule cette validation.
+  **Télécharger la fiche (PDF)** donne à tous la fiche remplie, au format du formulaire officiel.
 
 ### Administration
 Bibliothèque de codes (catégories : Analyse, Résultat, Antibiotique, Résistance aux antibiotiques, Indicateur (SGQ),
@@ -849,6 +852,7 @@ L'export JSON de l'ancien LIMS (fiches patients) est importé par :
 | 14/12/2026 | Fiche de résultats QuantiFERON : mention « Résultat non validé » retirée |
 | 14/12/2026 | Enregistrement : volume (mL), précision réservée au type « Autres » ; SGQ : sous-module Non-conformités (signalement par tous, traitement par la qualité) |
 | 18/12/2026 | Signature apposée sur le nom du signataire ; MycoLearn : quiz (chronomètre, correction automatique) et classements par quiz et général |
+| 21/12/2026 | Non-conformités : rubriques du formulaire MYC-FIC 001/02, validation signée du superviseur, fiche PDF téléchargeable |
 
 ---
 

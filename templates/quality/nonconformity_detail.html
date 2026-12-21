@@ -1,0 +1,10 @@
+{% extends "generic/detail.html" %}
+{% block header %}{{ block.super }}
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+  <a class="btn btn-primary" href="{% url 'quality:nonconformity_sheet' object.pk %}?format=pdf"><i class="bi bi-file-earmark-pdf"></i> Télécharger la fiche (PDF)</a>
+  <a class="btn btn-outline-secondary" href="{% url 'quality:nonconformity_sheet' object.pk %}"><i class="bi bi-printer"></i> Aperçu / imprimer</a>
+  {% if can_sign %}<form method="post" action="{% url 'quality:nonconformity_validate' object.pk %}">{% csrf_token %}
+    <button class="btn btn-success" onclick="return confirm('Valider cette fiche ? Votre nom et votre signature y seront apposés.')"><i class="bi bi-pen"></i> Valider et signer (superviseur)</button></form>{% endif %}
+  {% if object.validated_at %}<span class="badge text-bg-success"><i class="bi bi-patch-check"></i> Validée par {% if object.validated_by %}{{ object.validated_by.get_full_name|default:object.validated_by.username }}{% else %}—{% endif %} le {{ object.validated_at|date:"d/m/Y" }}</span>{% endif %}
+</div>
+{% endblock %}
