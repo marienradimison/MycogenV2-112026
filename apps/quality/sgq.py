@@ -104,7 +104,8 @@ def compute(year, project=None, validated_only=False):
         month[pk], patient[pk], received[pk] = m, pid, local.date()
         dt_ok[pk] = reason not in DT_EXCLUDED_REASONS
         t.add("rec", m, pk)
-        t.add("pulm" if (site or Sample.site_for_type(stype)) == "PULM" else "extra", m, pk)
+        site = site or Sample.site_for_type(stype)
+        t.add({"PULM": "pulm", "LATENT": "latent"}.get(site, "extra"), m, pk)
         if not conform:
             t.add("rejected", m, pk)
 
@@ -332,6 +333,7 @@ def method_tables(dst_methods):
             ("n", "Total prélèvements reçus", "rec", 0),
             ("n", "Pulmonaire", "pulm", 1),
             ("n", "Extra-pulmonaire", "extra", 1),
+            ("n", "TB latente", "latent", 1),
             ("n", "Prélèvements rejetés", "rejected", 0),
             ("head", "Indicateurs de performance"),
             ("pct", "% prélèvements rejetés", "rejected", "rec"),

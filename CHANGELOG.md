@@ -40,6 +40,41 @@ des inventaires pour les rôles SL et MB).
 
 ---
 
+## 2026-12-23 — Matériels : import / export Excel ; import d'échantillons ; forme « TB latente » ; QuantiFERON : incubation
+
+Migrations : `quality.0008_equipment_responsible_name`, `core.0033_alter_sample_tb_site`,
+`diagnostic.0023_qftincubation`. Après mise à jour : `migrate` puis `init_mycogen` (droits sur les incubations
+QuantiFERON).
+
+### Ajouté
+
+- **SGQ / Matériels : import et export Excel** (bouton « Importer / exporter (Excel) » de la liste des matériels),
+  au format du modèle `materiel_tidy.xlsx` (19 colonnes, en-têtes du modèle ou en clair). Aperçu ligne par ligne
+  (ajout, mise à jour, inchangé, erreur) avant confirmation. Réimporter le fichier met la liste à jour : matériel
+  reconnu par son n° OPTIM, à défaut son n° de série, à défaut sa désignation et sa salle ; les matériels absents du
+  fichier sont conservés. Export de la liste actuelle (réimportable) et du modèle vide. Référent sans compte MYCOGEN :
+  nom conservé (nouveau champ « référent (sans compte) »). *Fichiers : `apps/quality/equipment_io.py`,
+  `templates/quality/equipment_import.html`*
+- **Import d'échantillons (Excel / CSV)** — bouton « Importer (Excel) » de la liste des échantillons, aux colonnes
+  de l'export (modèles `echantillons.xlsx` et `echantillons-res.xlsx` avec résultats). Aperçu ligne par ligne puis
+  confirmation ; lignes en erreur ignorées. Échantillon reconnu par son n° (mise à jour des seules cellules
+  renseignées) ou créé avec son patient (retrouvé par identifiant externe + nom, à défaut nom + date de naissance).
+  Résultats (GNX-RIF/XDR, FLUO-AUR, ZN, cultures LJ/MGIT, DST, NPOC, LAM, QFT) enregistrés au statut « Saisi » ; un
+  résultat validé n'est jamais modifié ; WGS non importé. L'export réimporté ne change rien.
+  *Fichiers : `apps/core/sample_import.py`, `apps/core/tabular.py` (lecture commune avec l'import des matériels),
+  `templates/core/sample_import.html`*
+- **QuantiFERON : incubation (avant l'ELISA)** — Runs ELISA → « Incubations (avant ELISA) » : échantillon, date et
+  heure d'incubation et de sortie, opérateur, lot et date d'expiration des tubes Nil, TB1, TB2 et Mitogène (repris de
+  la dernière incubation). Durée calculée ; alerte si elle sort de 16–24 h ou si un tube est périmé.
+  *Fichiers : `apps/diagnostic/models.py`, `apps/diagnostic/qft_views.py`*
+
+### Modifié
+
+- **Enregistrement d'un échantillon — Forme** : —, Pulmonaire, Extra-pulmonaire, **TB latente** ; Suivi performance :
+  ligne « TB latente » dans les prélèvements reçus.
+
+---
+
 ## 2026-12-22 — Culture MGIT : unités de croissance (GU) ; enregistrement : analyses déjà faites ; GeneXpert « bas »
 
 Migrations : `core.0032_sample_prior_analyses`, `diagnostic.0022_culture_growth_units_alter_genexperttest_mtb_result`. Après mise à jour : `migrate`.

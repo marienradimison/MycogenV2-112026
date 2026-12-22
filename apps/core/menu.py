@@ -35,8 +35,8 @@ MODULES = [
         ("diagnostic:dst_list", "bi-capsule", "Antibiogramme (DST)", "diagnostic.view_dst",
          "Antibiogrammes phénotypiques", None),
         ("diagnostic:quantiferon_list", "bi-activity", "QuantiFERON-TB", "diagnostic.view_quantiferon",
-         "QuantiFERON-TB Gold Plus : runs ELISA, résultats, fiches de résultats",
-         lambda r: r.path.startswith(("/diagnostic/quantiferon/", "/diagnostic/qftrun/"))),
+         "QuantiFERON-TB Gold Plus : incubation, runs ELISA, résultats, fiches de résultats",
+         lambda r: r.path.startswith(("/diagnostic/quantiferon/", "/diagnostic/qftrun/", "/diagnostic/qftincubation/"))),
     ]},
     {"key": "research", "label": "Recherche", "icon": "bi-journal-bookmark", "items": [
         ("research:project_list", "bi-journal-bookmark", "Projets", "research.view_project", "Projets de recherche", None),

@@ -112,6 +112,7 @@ sample_crud = Crud(
     update_url="core:register_edit",
     exporter=export_samples,
     hidden_filters=["patient"],   # « tous les échantillons de ce patient » depuis une fiche
+    header_links=[("Importer (Excel)", "core:sample_import", "bi-file-earmark-arrow-up")],
 )
 
 

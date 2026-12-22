@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Importer des échantillons{% endblock %}
+{% block content %}
+<div class="page-title">
+  {% url 'core:sample_list' as list_url %}{% include "generic/_back.html" with fallback=list_url %}
+  <div class="icon"><i class="bi bi-file-earmark-arrow-up"></i></div>
+  <div>
+    <div class="small text-muted"><a href="{{ list_url }}">Échantillons</a></div>
+    <h1>Importer des échantillons</h1>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-semibold"><i class="bi bi-upload me-2"></i>1 — Déposer le fichier</div>
+      <div class="card-body">
+        <form method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-start">{% csrf_token %}
+          <input type="file" name="file" accept=".xlsx,.csv" class="form-control" style="max-width: 26rem" required>
+          <button class="btn btn-primary" name="action" value="preview"><i class="bi bi-search"></i> Analyser le fichier</button>
+        </form>
+        <div class="form-text mt-2">Excel (.xlsx) ou CSV, aux colonnes de l'export des échantillons : modèle
+          <span class="mono">echantillons.xlsx</span> (échantillons) ou <span class="mono">echantillons-res.xlsx</span>
+          (échantillons et résultats). Rien n'est enregistré avant la confirmation.</div>
+        {% for e in errors %}<div class="alert alert-danger py-2 mt-3 mb-0">{{ e }}</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-semibold"><i class="bi bi-info-circle me-2"></i>Règles</div>
+      <div class="card-body small">
+        <ul class="mb-0">
+          <li>Un échantillon est reconnu par son <b>n°</b> (ex. 26-0001) : il est mis à jour avec les cellules renseignées ; une cellule vide ou « NA » ne modifie rien. Sinon il est ajouté (nom, type de prélèvement et date de réception obligatoires).</li>
+          <li>Patient d'un nouvel échantillon : celui qui a le même identifiant externe et le même nom (à défaut, même nom et même date de naissance) ; sinon un nouveau patient est créé.</li>
+          <li>Provenance, projet, étude et cas doivent exister dans MYCOGEN (sinon : avertissement, non renseignés). La colonne « Région » est celle de la provenance : elle n'est pas importée. Le statut de l'échantillon se calcule seul.</li>
+          <li><b>Résultats</b> : enregistrés au statut « Saisi », à valider dans <i>Validation</i>. Un résultat non validé de la même analyse est mis à jour ; un résultat validé n'est jamais modifié. WGS : non importé.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if rows %}
+<div class="card mb-3">
+  <div class="card-header fw-semibold d-flex flex-wrap gap-2 align-items-center"><i class="bi bi-list-check me-1"></i>2 — Aperçu{% if filename %} : {{ filename }}{% endif %}
+    <span class="badge text-bg-success">{{ counts.create }} à ajouter</span>
+    <span class="badge text-bg-primary">{{ counts.update }} à mettre à jour</span>
+    <span class="badge text-bg-light border">{{ counts.same }} inchangé(s)</span>
+    {% if counts.error %}<span class="badge text-bg-danger">{{ counts.error }} en erreur</span>{% endif %}
+    <span class="badge text-bg-info">{{ counts.results }} résultat(s) à enregistrer</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Ligne</th><th>N° échantillon</th><th>Patient</th><th>Action</th><th>Résultats</th><th>Détails</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr class="{% if r.action == 'error' %}table-danger{% endif %}">
+          <td class="mono">{{ r.line }}</td>
+          <td class="mono">{% if r.sample %}<a href="{{ r.sample.get_absolute_url }}">{{ r.code }}</a>{% else %}{{ r.code|default:"—" }}{% endif %}</td>
+          <td>{{ r.name|default:"—" }}{% if r.new_patient and r.action != 'error' %} <span class="badge text-bg-light border fw-normal">nouveau patient</span>{% endif %}</td>
+          <td>{% if r.action == 'create' %}<span class="badge text-bg-success">Ajout</span>
+              {% elif r.action == 'update' %}<span class="badge text-bg-primary">Mise à jour</span>
+              {% elif r.action == 'same' %}<span class="badge text-bg-light border">Inchangé</span>
+              {% else %}<span class="badge text-bg-danger">Erreur</span>{% endif %}</td>
+          <td class="small">{% for code, label, kind in r.results_display %}<div><span class="mono">{{ code }}</span> : <span class="{% if kind == 'locked' %}text-warning-emphasis{% elif kind == 'same' %}text-muted{% endif %}">{{ label }}</span></div>{% empty %}—{% endfor %}</td>
+          <td class="small">
+            {% for e in r.errors %}<div class="text-danger">{{ e }}</div>{% endfor %}
+            {% for w in r.warnings %}<div class="text-warning-emphasis">{{ w }}</div>{% endfor %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% if can_apply %}
+<form method="post" class="d-flex gap-2 align-items-center">{% csrf_token %}
+  <button class="btn btn-primary" name="action" value="confirm"><i class="bi bi-check-lg"></i> Confirmer l'import</button>
+  <a class="btn btn-light" href="{% url 'core:sample_list' %}">Annuler</a>
+  {% if counts.error %}<span class="small text-muted">Les lignes en erreur seront ignorées : corrigez-les dans le fichier puis réimportez-le.</span>{% endif %}
+</form>
+{% else %}
+<div class="alert alert-info py-2">Aucun échantillon à ajouter ou à mettre à jour.</div>
+{% endif %}
+{% endif %}
+{% endblock %}

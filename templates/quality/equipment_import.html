@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Importer les matériels (Excel){% endblock %}
+{% block content %}
+<div class="page-title">
+  {% url 'quality:equipment_list' as list_url %}{% include "generic/_back.html" with fallback=list_url %}
+  <div class="icon"><i class="bi bi-file-earmark-excel"></i></div>
+  <div>
+    <div class="small text-muted"><a href="{{ list_url }}">Matériels</a></div>
+    <h1>Importer ou exporter la liste des matériels</h1>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header fw-semibold"><i class="bi bi-upload me-2"></i>1 — Déposer le fichier Excel</div>
+      <div class="card-body">
+        <form method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-start">{% csrf_token %}
+          <input type="file" name="file" accept=".xlsx" class="form-control" style="max-width: 28rem" required>
+          <button class="btn btn-primary" name="action" value="preview"><i class="bi bi-search"></i> Analyser le fichier</button>
+        </form>
+        <div class="form-text mt-2">Une ligne par matériel, colonnes du modèle <span class="mono">materiel_tidy.xlsx</span>.
+          Rien n'est enregistré avant la confirmation.</div>
+        {% for e in errors %}<div class="alert alert-danger py-2 mt-3 mb-0">{{ e }}</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header fw-semibold"><i class="bi bi-download me-2"></i>Télécharger</div>
+      <div class="card-body d-flex flex-column gap-2 align-items-start">
+        <a class="btn btn-outline-primary" href="{% url 'quality:equipment_export' %}"><i class="bi bi-file-earmark-excel"></i> Liste actuelle des matériels (Excel)</a>
+        <a class="btn btn-outline-secondary" href="{% url 'quality:equipment_export' %}?vide=1"><i class="bi bi-file-earmark"></i> Modèle vide</a>
+        <div class="form-text">Pour mettre la liste à jour : télécharger la liste actuelle, la compléter ou la corriger, puis la réimporter.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header fw-semibold"><i class="bi bi-info-circle me-2"></i>Règles de mise à jour</div>
+  <div class="card-body small">
+    <ul class="mb-0">
+      <li>Un matériel est reconnu par son <b>n° OPTIM</b>, à défaut par son <b>n° de série</b>, à défaut par sa <b>désignation et sa salle</b> : il est alors mis à jour ; sinon, il est ajouté.</li>
+      <li>Le fichier fait foi : une cellule vide efface la valeur du matériel. Les matériels absents du fichier ne sont ni modifiés ni supprimés.</li>
+      <li><b>Désignation</b> et <b>salle</b> sont obligatoires ; la salle doit exister dans MYCOGEN (n° ou nom de la salle).</li>
+      <li>État : « En service », « En maintenance », « En panne », « Hors usage », « Réformé » (vide : en service). Périodicités en mois (ex. 6, « 6 mois », « 1 an », « annuelle »). Dates au format jj/mm/aaaa.</li>
+      <li>Le référent est rattaché au compte MYCOGEN de même nom ; sinon son nom est gardé tel quel. La prochaine échéance est recalculée quand la dernière date et la périodicité sont connues.</li>
+    </ul>
+  </div>
+</div>
+
+{% if rows %}
+<div class="card mb-3">
+  <div class="card-header fw-semibold d-flex flex-wrap gap-2 align-items-center"><i class="bi bi-list-check me-1"></i>2 — Aperçu{% if filename %} : {{ filename }}{% endif %}
+    <span class="badge text-bg-success">{{ counts.create }} à ajouter</span>
+    <span class="badge text-bg-primary">{{ counts.update }} à mettre à jour</span>
+    <span class="badge text-bg-light border">{{ counts.same }} inchangé(s)</span>
+    {% if counts.error %}<span class="badge text-bg-danger">{{ counts.error }} en erreur</span>{% endif %}
+    {% if absent %}<span class="small text-muted fw-normal">· {{ absent }} matériel(s) de MYCOGEN absent(s) du fichier, conservé(s)</span>{% endif %}
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Ligne</th><th>Désignation</th><th>Salle</th><th>N° OPTIM</th><th>N° de série</th><th>Action</th><th>Détails</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr class="{% if r.action == 'error' %}table-danger{% endif %}">
+          <td class="mono">{{ r.line }}</td>
+          <td>{{ r.values.name|default:"—" }}</td>
+          <td>{{ r.values.room.number|default:"—" }}</td>
+          <td class="mono">{{ r.values.inventory_number|default:"—" }}</td>
+          <td class="mono">{{ r.values.serial_number|default:"—" }}</td>
+          <td>{% if r.action == 'create' %}<span class="badge text-bg-success">Ajout</span>
+              {% elif r.action == 'update' %}<span class="badge text-bg-primary">Mise à jour</span>
+              {% elif r.action == 'same' %}<span class="badge text-bg-light border">Inchangé</span>
+              {% else %}<span class="badge text-bg-danger">Erreur</span>{% endif %}</td>
+          <td class="small">
+            {% for e in r.errors %}<div class="text-danger">{{ e }}</div>{% endfor %}
+            {% if r.changed_labels %}<div>Modifié : {{ r.changed_labels|join:", " }}</div>{% endif %}
+            {% for w in r.warnings %}<div class="text-warning-emphasis">{{ w }}</div>{% endfor %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% if can_apply %}
+<form method="post" class="d-flex gap-2 align-items-center">{% csrf_token %}
+  <button class="btn btn-primary" name="action" value="confirm"><i class="bi bi-check-lg"></i> Confirmer l'import</button>
+  <a class="btn btn-light" href="{% url 'quality:equipment_list' %}">Annuler</a>
+  {% if counts.error %}<span class="small text-muted">Les lignes en erreur seront ignorées : corrigez-les dans le fichier puis réimportez-le.</span>{% endif %}
+</form>
+{% else %}
+<div class="alert alert-info py-2">Aucun matériel à ajouter ou à mettre à jour.</div>
+{% endif %}
+{% endif %}
+{% endblock %}

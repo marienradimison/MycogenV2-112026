@@ -189,3 +189,102 @@ class SGQTests(TestCase):
         tech.groups.add(Group.objects.get(role_code__code="TL"))
         self.client.force_login(tech)
         self.assertEqual(self.client.get(url).status_code, 403)
+
+
+class EquipmentImportTests(TestCase):
+    """SGQ / Matériels : import et réimport du fichier Excel (modèle materiel_tidy.xlsx), export."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("init_mycogen", verbosity=0)
+        cls.rq = User.objects.create_user("qualite", password="x", first_name="Rijanirina", last_name="Rakoto")
+        cls.rq.groups.add(Group.objects.get(role_code__code="RQ/CQ"))
+        cls.room = Room.objects.get(zone="7")
+
+    def setUp(self):
+        self.client.force_login(self.rq)
+
+    def workbook(self, rows, headers=None):
+        import io
+
+        import openpyxl
+
+        from .equipment_io import COLUMNS
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.append(headers or [key for key, *_ in COLUMNS])
+        for r in rows:
+            ws.append(r)
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        buf.name = "materiel_tidy.xlsx"
+        return buf
+
+    def row(self, **kw):
+        from .equipment_io import COLUMNS
+        base = {"designation": "PSM n°1", "salle": self.room.number, "categorie": "Hotte PSM",
+                "numero_optim": "OPT-001", "marque": "Thermo", "modele": "MSC", "numero_serie": "SN1",
+                "etat": "Fonctionnel", "dms": "15/03/2020", "referent": "Rijanirina Rakoto",
+                "fournisseur": "Biomed", "equipement_critique": "Oui", "periodicite_maintenance": "Annuelle",
+                "date_derniere_maintenance": date(2026, 1, 31), "date_prochaine_maintenance": None,
+                "periodicite_etalonnage_qualification": "6 mois",
+                "date_dernier_etalonnage_qualification": "01/07/2026",
+                "date_prochain_etalonnage_qualification": None, "remarques": "RAS"}
+        base.update(kw)
+        return [base[key] for key, *_ in COLUMNS]
+
+    def test_import_preview_confirm_and_reimport(self):
+        url = reverse("quality:equipment_import")
+        page = self.client.get(reverse("quality:equipment_list")).content.decode()
+        self.assertIn(url, page)
+        f = self.workbook([self.row(), self.row(designation="Centrifugeuse", numero_optim="", numero_serie="",
+                                                categorie="Centrifugeuse", referent="Dr Externe", etat="En panne"),
+                           self.row(designation="Étuve", numero_optim="OPT-9", salle="Salle inconnue")])
+        r = self.client.post(url, {"file": f, "action": "preview"})
+        self.assertContains(r, "2 à ajouter")
+        self.assertContains(r, "salle « Salle inconnue » inconnue")
+        self.assertContains(r, "sans compte MYCOGEN")
+        self.assertEqual(Equipment.objects.count(), 0)   # rien avant confirmation
+        r = self.client.post(url, {"action": "confirm"})
+        self.assertRedirects(r, reverse("quality:equipment_list"))
+        psm = Equipment.objects.get(inventory_number="OPT-001")
+        self.assertEqual((psm.category, psm.status, psm.critical, psm.responsible, psm.commissioned_on),
+                         ("PSM", "OK", True, self.rq, date(2020, 3, 15)))
+        self.assertEqual((psm.maintenance_interval_months, psm.next_maintenance), (12, date(2027, 1, 31)))
+        self.assertEqual((psm.calibration_interval_months, psm.next_calibration), (6, date(2027, 1, 1)))
+        c = Equipment.objects.get(name="Centrifugeuse")
+        self.assertEqual((c.category, c.status, c.responsible, c.responsible_name), ("CENTRIF", "DOWN", None, "Dr Externe"))
+        # réimport : mise à jour par n° OPTIM, ligne identique inchangée
+        f = self.workbook([self.row(etat="En maintenance", remarques=""),
+                           self.row(designation="Centrifugeuse", numero_optim="", numero_serie="",
+                                    categorie="Centrifugeuse", referent="Dr Externe", etat="En panne")])
+        r = self.client.post(url, {"file": f, "action": "preview"})
+        self.assertContains(r, "1 à mettre à jour")
+        self.assertContains(r, "1 inchangé(s)")
+        self.client.post(url, {"action": "confirm"})
+        psm.refresh_from_db()
+        self.assertEqual((psm.status, psm.notes, Equipment.objects.count()), ("MAINT", "", 2))
+        # export : même format, réimportable sans changement
+        resp = self.client.get(reverse("quality:equipment_export"))
+        self.assertEqual(resp["Content-Type"], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        import io
+        exported = io.BytesIO(resp.content)
+        exported.name = "export.xlsx"
+        r = self.client.post(url, {"file": exported, "action": "preview"})
+        self.assertContains(r, "2 inchangé(s)")
+        self.assertContains(r, "Aucun matériel à ajouter ou à mettre à jour.")
+
+    def test_readable_headers_and_bad_file(self):
+        from .equipment_io import parse_months
+        self.assertEqual([parse_months(v)[0] for v in (12, "6 mois", "1 an", "Trimestrielle", "2 ans", "")],
+                         [12, 6, 12, 3, 24, None])
+        url = reverse("quality:equipment_import")
+        f = self.workbook([["Balance", self.room.number, "OPT-77"]], headers=["Désignation", "Salle", "N° OPTIM"])
+        self.assertContains(self.client.post(url, {"file": f, "action": "preview"}), "1 à ajouter")
+        f = self.workbook([["Balance"]], headers=["Désignation"])
+        self.assertContains(self.client.post(url, {"file": f, "action": "preview"}), "Colonne(s) manquante(s) : salle.")
+        import io
+        bad = io.BytesIO(b"pas un classeur")
+        bad.name = "x.xlsx"
+        self.assertContains(self.client.post(url, {"file": bad, "action": "preview"}), "Fichier illisible")

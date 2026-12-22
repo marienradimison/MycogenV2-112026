@@ -404,6 +404,16 @@ reconnue).
   DST-MGIT, NPOC, QFT, WGS), « NA » pour tout ce qui n'est pas renseigné ou pas applicable ; la région est celle de la provenance / CDT ; la fiche affiche patient, échantillon, analyses demandées et
   résultats (en attente / en cours / validé), avec les boutons **Compte rendu** et **Fiche paillasse**
   (aperçu imprimable ou PDF) et **Modifier** (rouvre le formulaire d'enregistrement).
+- **Importer des échantillons (Excel)** (bouton « Importer (Excel) » de la liste, droits d'ajout et de modification
+  des échantillons) : fichier .xlsx ou CSV aux colonnes de l'export, modèles `echantillons.xlsx` (patient et
+  échantillon) et `echantillons-res.xlsx` (+ résultats). Aperçu ligne par ligne (ajout, mise à jour, inchangé,
+  erreur, résultats à enregistrer) puis **Confirmer l'import** ; les lignes en erreur sont ignorées. Échantillon
+  reconnu par son n° (mis à jour avec les seules cellules renseignées ; « NA » ou vide ne change rien), sinon créé
+  (nom, type de prélèvement et date de réception obligatoires) ; patient retrouvé par identifiant externe + nom, à
+  défaut nom + date de naissance, sinon créé. Provenance, projet, étude et cas doivent exister. Les résultats sont
+  enregistrés au statut « Saisi » (à valider) ; un résultat non validé est mis à jour, un résultat validé jamais ;
+  WGS et la colonne « Région » (région de la provenance) ne sont pas importés. Réimporter l'export de MYCOGEN ne
+  change rien.
 - **Statut des échantillons (automatique)** : *Reçu* (saisie faite) → *En cours d'analyse* (au moins une analyse
   demandée sans résultat ; une culture en étuve compte comme sans résultat) → *En attente de validation* (résultats
   complets, au moins un non validé) → *Terminé* (tout validé) ; *Rejeté* si non conforme. Recalcul à chaque saisie,
@@ -479,6 +489,11 @@ reconnue).
 
 ### QuantiFERON-TB : runs ELISA et fiches de résultats
 Analyses TB → QuantiFERON-TB → **Runs ELISA et fiches de résultats**.
+
+0. **Avant l'ELISA** (bouton « Incubations (avant ELISA) ») : pour chaque échantillon, date et heure d'incubation et
+   de sortie d'incubation, opérateur, **lot et date d'expiration** des tubes Nil, TB1, TB2 et Mitogène (repris de la
+   dernière incubation, à vérifier). La durée est calculée ; la fiche signale une incubation hors 16–24 h ou un tube
+   périmé à la date d'incubation.
 
 1. **Nouveau run ELISA** (écran « Fiche résultat QuantiFERON®-TB Gold Plus ») :
    - *Informations sur le test* : date, opérateur, numéro de lot, **date d'expiration du kit** (alerte si le kit est
@@ -569,8 +584,8 @@ seuil, plaque ou flowcell…) et la liste des échantillons analysés, avec un b
 Les sous-modules bioinformatiques (analyses génomiques, pipelines) ne sont plus dans le menu ; leurs données sont
 conservées.
 
-**Enregistrement** : le sexe et la **forme** (pulmonaire / extra-pulmonaire, proposée d'après le type de
-prélèvement) sont obligatoires ; la région du patient se remplit d'après la provenance / CDT (modifiable).
+**Enregistrement** : le sexe et la **forme** (pulmonaire, extra-pulmonaire — proposée d'après le type de
+prélèvement — ou TB latente) sont obligatoires ; la région du patient se remplit d'après la provenance / CDT (modifiable).
 Chaque saisie de résultat comporte une **date de rendu** (vide : date de validation).
 
 **Plusieurs études** : à l'enregistrement, cocher une ou plusieurs études du projet ; la première cochée
@@ -635,7 +650,7 @@ Module « SGQ » de la barre latérale (anciennement « Qualité »), en quatre 
   sur le modèle du fichier « Suivi_performance_labo ». Filtres : année, projet, résultats validés uniquement ;
   export CSV (UTF-8) et impression. Chaque résultat est compté dans le **mois de réception** de son échantillon ;
   les résultats annulés ne sont jamais comptés. Onglets :
-  - *Performance par méthode* : prélèvements reçus (pulmonaires / extra-pulmonaires, rejetés), GNX-RIF
+  - *Performance par méthode* : prélèvements reçus (pulmonaires / extra-pulmonaires / TB latente, rejetés), GNX-RIF
     (% MTB POSITIF, % RIF-R, % test invalid), microscopie, Cult-LJ et Cult-MGIT (CMTB + / CMTB -, contamination,
     en cours), DST-MGIT (et DST-LJ s'il y en a) 1ère et 2ème ligne (monorésistances, TB-MR, TB-XDR), GNX-XDR, NPOC ;
   - *Concordances* : GNX-RIF face à la microscopie, à la Cult-MGIT et à la Cult-LJ (n et %, concordance globale) ;
@@ -650,7 +665,15 @@ Module « SGQ » de la barre latérale (anciennement « Qualité »), en quatre 
   non mycobactérie. Accès : rôles RQ/CQ, MB et SL.
 - **Matériels** : registre par salle (prochaine maintenance / étalonnage calculés depuis la périodicité) et
   **surveillance** (bouton « Surveillance des matériels ») : matériels en panne, maintenances et étalonnages en retard
-  ou à venir (30 jours), accès expirés, températures d'étuve hors plage.
+  ou à venir (30 jours), accès expirés, températures d'étuve hors plage. **Importer / exporter (Excel)** : la liste
+  des matériels s'importe depuis un fichier Excel au format `materiel_tidy.xlsx` (désignation, salle, catégorie,
+  n° OPTIM, marque, modèle, n° de série, état, DMS, référent, fournisseur, équipement critique, périodicités et dates
+  de maintenance et d'étalonnage / qualification, remarques). Un aperçu indique pour chaque ligne l'ajout, la mise à
+  jour, l'absence de changement ou l'erreur (salle inconnue, date illisible…) ; rien n'est enregistré avant
+  « Confirmer l'import ». Pour mettre la liste à jour, réimporter le fichier : un matériel est reconnu par son
+  n° OPTIM, à défaut son n° de série, à défaut sa désignation et sa salle ; une cellule vide efface la valeur ; les
+  matériels absents du fichier sont conservés. « Liste actuelle des matériels (Excel) » donne un fichier
+  réimportable ; « Modèle vide », les seules en-têtes.
 - **Accès aux salles** : personnes autorisées (validité, formation biosécurité), **salles** (numéros, usages) et
   **plan de masse** (boutons en tête de liste). La surveillance est dans le sous-module Matériels. Les salles ont quitté le menu Administration.
 - **DQ — Documents qualité** : manuels qualité, procédures, SOP, manuels clients / de prélèvement, formulaires,
@@ -857,6 +880,7 @@ L'export JSON de l'ancien LIMS (fiches patients) est importé par :
 | 18/12/2026 | Signature apposée sur le nom du signataire ; MycoLearn : quiz (chronomètre, correction automatique) et classements par quiz et général |
 | 21/12/2026 | Non-conformités : rubriques du formulaire MYC-FIC 001/02, validation signée du superviseur, fiche PDF téléchargeable |
 | 22/12/2026 | Culture MGIT : unités de croissance (GU) ; enregistrement d'un échantillon : sous-section « Analyses déjà faites » (FLUO-AUR, GNX-RIF par la provenance : date et résultats) ; GeneXpert : « bas » et « très bas » au lieu de « faible » et « très faible » |
+| 23/12/2026 | Matériels : import / export Excel (modèle materiel_tidy.xlsx, mise à jour par réimport) ; import d'échantillons et de résultats depuis Excel (echantillons.xlsx / echantillons-res.xlsx) ; forme « TB latente » ; QuantiFERON : incubation avant l'ELISA (heures, opérateur, lots et expirations des tubes) |
 
 ---
 

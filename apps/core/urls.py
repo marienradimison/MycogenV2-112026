@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import account, documents, plan, register, validation, views
+from . import account, documents, plan, register, sample_import, validation, views
 
 app_name = "core"
 
@@ -15,6 +15,7 @@ urlpatterns = [
     path("support/", account.support, name="support"),
     path("support/<slug:kind>/<int:pk>/", account.support_action, name="support_action"),
     path("enregistrer/", register.register, name="register"),
+    path("sample/importer/", sample_import.sample_import, name="sample_import"),
     path("enregistrer/patient/", register.patient_lookup, name="patient_lookup"),
     path("sample/<int:pk>/modifier/", register.register_edit, name="register_edit"),
     path("validation/", validation.validation, name="validation"),
