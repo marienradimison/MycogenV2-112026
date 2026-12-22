@@ -46,10 +46,10 @@
       {% for r in rows %}<tr><td>{{ r.test_date|date:"d/m/Y" }}</td><td>{{ r.get_method_display }}</td>
         <td class="{{ r.grade|positive }}">{{ r.get_grade_display }}{% if r.afb_count %} ({{ r.afb_count }} BAAR){% endif %}</td></tr>{% endfor %}
     {% elif a.kind == 'CULTURE' %}
-      <tr><th>Milieu</th><th>Ensemencement</th><th>Date de résultat</th><th>Résultat</th><th>Cotation / colonies</th><th>Identification</th><th>Délai de positivité</th></tr>
+      <tr><th>Milieu</th><th>Ensemencement</th><th>Date de résultat</th><th>Résultat</th><th>Cotation / colonies / GU</th><th>Identification</th><th>Délai de positivité</th></tr>
       {% for r in rows %}<tr><td>{{ r.medium }}</td><td>{{ r.inoculated_on|date:"d/m/Y" }}</td><td>{{ r.result_date|date:"d/m/Y"|default:"—" }}</td>
         <td class="{{ r.result|positive }}">{{ r.get_result_display }}</td>
-        <td>{% if r.colony_count %}{{ r.colony_count }} colonie{{ r.colony_count|pluralize }}{% elif r.lj_grade %}{{ r.lj_grade }}{% else %}—{% endif %}</td>
+        <td>{% if r.colony_count %}{{ r.colony_count }} colonie{{ r.colony_count|pluralize }}{% elif r.lj_grade %}{{ r.lj_grade }}{% elif r.medium == 'MGIT' and r.growth_units is not None %}{{ r.growth_units }} GU{% else %}—{% endif %}</td>
         <td>{{ r.get_identification_display|default:"—" }}</td><td>{% if r.ttp_days is not None %}{{ r.ttp_days|floatformat:"-1" }} j{% else %}—{% endif %}</td></tr>{% endfor %}
     {% elif a.kind == 'DST' %}
       <tr><th>Groupe</th><th>Méthode</th><th>Antibiotique</th><th>Résultat</th></tr>

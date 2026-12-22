@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load lims %}
 {% block title %}{% if sample %}Modifier {{ sample.code }}{% else %}Enregistrer un échantillon{% endif %}{% endblock %}
 {% block content %}
 <div class="page-title">
@@ -88,6 +88,34 @@
               </select>
               <input type="text" class="form-control d-none" name="case_text" id="id_case_text" maxlength="120" value="{{ form.case_text.value|default:'' }}" placeholder="Saisir le cas">
               {{ form.case.errors }}{{ form.case_text.errors }}</div>
+          </div></div>
+        </div>
+        <div class="card mb-3">
+          <div class="card-header"><i class="bi bi-clipboard2-check me-1"></i> Analyses déjà faites <span class="small text-muted fw-normal">(par la structure de provenance, facultatif)</span></div>
+          <div class="card-body"><div class="row g-3">
+            <div class="col-md-6 prior-analysis" data-code="FLUO-AUR">
+              <label class="analysis-choice mb-2">
+                <input type="checkbox" name="prior_fluo" id="id_prior_fluo" {% if form.prior_fluo.value %}checked{% endif %}>
+                <span><b class="mono">FLUO-AUR</b><small class="d-block text-muted fw-normal">{{ prior_labels|get_item:"FLUO-AUR"|default:"" }}</small></span>
+              </label>
+              <div class="row g-2 prior-fields">
+                <div class="col-12">{% with f=form.prior_fluo_date %}{% include "core/_wizard_field.html" %}{% endwith %}</div>
+                <div class="col-6">{% with f=form.prior_fluo_grade %}{% include "core/_wizard_field.html" %}{% endwith %}</div>
+                <div class="col-6 field-prior_fluo_afb">{% with f=form.prior_fluo_afb %}{% include "core/_wizard_field.html" %}{% endwith %}</div>
+                <div class="col-6">{% with f=form.prior_fluo_result %}{% include "core/_wizard_field.html" %}{% endwith %}</div>
+              </div>
+            </div>
+            <div class="col-md-6 prior-analysis" data-code="GNX-RIF">
+              <label class="analysis-choice mb-2">
+                <input type="checkbox" name="prior_gnx" id="id_prior_gnx" {% if form.prior_gnx.value %}checked{% endif %}>
+                <span><b class="mono">GNX-RIF</b><small class="d-block text-muted fw-normal">{{ prior_labels|get_item:"GNX-RIF"|default:"" }}</small></span>
+              </label>
+              <div class="row g-2 prior-fields">
+                <div class="col-12">{% with f=form.prior_gnx_date %}{% include "core/_wizard_field.html" %}{% endwith %}</div>
+                <div class="col-12">{% with f=form.prior_gnx_mtb %}{% include "core/_wizard_field.html" %}{% endwith %}</div>
+                <div class="col-12 field-prior_gnx_rif">{% with f=form.prior_gnx_rif %}{% include "core/_wizard_field.html" %}{% endwith %}</div>
+              </div>
+            </div>
           </div></div>
         </div>
         <div class="card">
@@ -313,11 +341,29 @@
       ['Identifiant externe', text('id_patient_id') || '—'], ['Provenance', text('id_facility')],
       ['N° échantillon', text('id_code')], ['Prélèvement', [text('id_sample_type'), text('id_tb_site').replace('—', ''), text('id_type_detail'), text('id_aspect'), $('id_volume_ml').value ? $('id_volume_ml').value + ' mL' : ''].filter(Boolean).join(' — ')],
       ['Réception', $('id_received_at').value.replace('T', ' ')],
+      ['Déjà faites', [
+        $('id_prior_fluo').checked ? 'FLUO-AUR ' + [text('id_prior_fluo_grade').replace('—', ''), text('id_prior_fluo_result').replace('—', '')].filter(Boolean).join(' — ') : '',
+        $('id_prior_gnx').checked ? 'GNX-RIF ' + text('id_prior_gnx_mtb').replace('—', '') : '',
+      ].filter(Boolean).join(' ; ')],
     ];
     $('recap').innerHTML = rows.map(([k, v]) =>
       `<dt class="col-5">${k}</dt><dd class="col-7">${v ? v.replace(/</g, '&lt;') : '—'}</dd>`).join('');
   }
 
+  // ---- Analyses déjà faites : champs affichés si la case est cochée ; « Rare » → nombre de BAAR ; RIF si MTB détecté
+  const GNX_DETECTED = ['TRACE', 'VERY_LOW', 'LOW', 'MEDIUM', 'HIGH', 'VERY_HIGH'];
+  function updatePrior(e) {
+    document.querySelectorAll('.prior-analysis').forEach(p => {
+      p.querySelector('.prior-fields').hidden = !p.querySelector('input[type=checkbox]').checked;
+    });
+    const grade = $('id_prior_fluo_grade').value;
+    document.querySelector('.field-prior_fluo_afb').hidden = grade !== 'SCANTY';
+    if (e && e.target.id === 'id_prior_fluo_grade') $('id_prior_fluo_result').value = grade ? (grade === 'NEG' ? 'NEG' : 'POS') : '';
+    document.querySelector('.field-prior_gnx_rif').hidden = !GNX_DETECTED.includes($('id_prior_gnx_mtb').value);
+    buildRecap();
+  }
+  document.querySelectorAll('.prior-analysis input, .prior-analysis select').forEach(i => ['input', 'change'].forEach(ev => i.addEventListener(ev, updatePrior)));
+  updatePrior();
   show(+form.dataset.step);
 })();
 </script>

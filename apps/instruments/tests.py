@@ -117,10 +117,11 @@ class GeneXpertImportTests(TransactionTestCase):
         c = Culture.objects.create(sample=self.sample, medium="MGIT", inoculated_on="2026-10-01")
         handle_astm(mgit, "\r".join([
             "H|\\^&|||BACTEC MGIT 960", "P|1", f"O|1|{self.sample.code}|430001234|^^^MGIT_TB",
-            "R|1|^^^GND_MGIT^STATUS|INST_POSITIVE|||||F", "R|2|^^^GND_MGIT^TTP|9d 12h|||||F", "L|1|N"]))
+            "R|1|^^^GND_MGIT^STATUS|INST_POSITIVE|||||F", "R|2|^^^GND_MGIT^TTP|9d 12h|||||F",
+            "R|3|^^^GND_MGIT^GU|142|||||F", "L|1|N"]))
         c.refresh_from_db()
         from django.utils import timezone
-        self.assertEqual(c.result, "POSITIVE")
+        self.assertEqual((c.result, c.growth_units), ("POSITIVE", 142))
         self.assertEqual(c.result_date, timezone.localdate())
         self.assertEqual(int(c.ttp_days), (timezone.localdate() - c.inoculated_on).days)
 

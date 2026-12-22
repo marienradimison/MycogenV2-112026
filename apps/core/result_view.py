@@ -68,6 +68,8 @@ def result_context(obj, extra_details=()):
         if obj._meta.model_name == "culture" and obj.medium == "MGIT" and f.name in ("tube_count", "lj_lot", "lj_grade",
                                                                                   "colony_count", "tube_number"):
             continue   # champs propres à la culture LJ
+        if obj._meta.model_name == "culture" and obj.medium == "LJ" and f.name == "growth_units":
+            continue   # GU : automate MGIT seulement
         if obj._meta.model_name == "genexperttest" and (
                 (obj.assay == "ULTRA" and f.name in GX_XDR_FIELDS) or (obj.assay == "XDR" and f.name == "rif_result")):
             continue   # GNX-RIF : seule la rifampicine ; GNX-XDR : pas de RIF

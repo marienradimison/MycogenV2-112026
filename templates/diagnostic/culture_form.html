@@ -16,7 +16,7 @@
     <div class="card-header fw-semibold"><i class="bi {{ icon }} me-2"></i>{{ forloop.counter }} — {{ title }}</div>
     <div class="card-body"><div class="row g-3">
       {% for field in fields %}
-        <div class="{% if field.widget_type == 'textarea' %}col-12{% else %}col-md-6 col-xl-4{% endif %} field-{{ field.name }}{% if field.name in form.POSITIVE_ONLY %} positive-only{% endif %}{% if field.name in form.LJ_ONLY %} lj-only{% endif %}">
+        <div class="{% if field.widget_type == 'textarea' %}col-12{% else %}col-md-6 col-xl-4{% endif %} field-{{ field.name }}{% if field.name in form.POSITIVE_ONLY %} positive-only{% endif %}{% if field.name in form.LJ_ONLY %} lj-only{% endif %}{% if field.name in form.MGIT_ONLY %} mgit-only{% endif %}">
           <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}</label>
           {{ field }}
           {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
@@ -49,6 +49,7 @@
     var positive = $('id_result').value === 'POSITIVE', lj = $('id_medium').value !== 'MGIT';
     document.querySelectorAll('.positive-only').forEach(function (el) { el.hidden = !positive && !growth; });
     document.querySelectorAll('.lj-only').forEach(function (el) { if (!lj) el.hidden = true; else if (!el.classList.contains('positive-only')) el.hidden = false; });
+    document.querySelectorAll('.mgit-only').forEach(function (el) { el.hidden = lj; });
     document.querySelector('.positive-hint').hidden = positive || !!growth;
     $('id_incubation_display').value = days(start, exit);
     $('id_ttp_display').value = positive ? days(start, growth || exit) : '';

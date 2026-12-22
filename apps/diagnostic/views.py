@@ -33,13 +33,14 @@ class CultureForm(LimsModelForm):
         ("Culture", "bi-moisture", ["sample", "medium", "decontamination", "inoculated_on", "tube_count", "incubator",
                                     "lj_lot", "inoculated_by"]),
         ("Résultat", "bi-clipboard2-check", ["result_date", "result", "incubation_display", "growth_on", "ttp_display",
-                                             "lj_grade", "colony_count"]),
+                                             "growth_units", "lj_grade", "colony_count"]),
         ("Identification", "bi-search", ["id_method", "sd_date", "sd_test", "identification"]),
         ("Rendu", "bi-send-check", ["report_date", "performed_by"]),
         ("Commentaires", "bi-chat-left-text", ["comment"]),
     ]
     POSITIVE_ONLY = ("growth_on", "ttp_display", "lj_grade", "colony_count")
     LJ_ONLY = ("lj_lot", "lj_grade", "colony_count")
+    MGIT_ONLY = ("growth_units",)
     DEFAULT_ID_METHOD = "Test SD (MPT64)"
 
     incubation_display = forms.CharField(label="Durée d'incubation (j)", required=False, disabled=True,
@@ -50,7 +51,8 @@ class CultureForm(LimsModelForm):
     class Meta:
         model = Culture
         fields = ["sample", "medium", "decontamination", "inoculated_on", "tube_count", "incubator", "lj_lot",
-                  "inoculated_by", "result_date", "result", "growth_on", "lj_grade", "colony_count",
+                  "inoculated_by", "result_date", "result", "growth_on", "growth_units", "lj_grade",
+                  "colony_count",
                   "id_method", "sd_date", "sd_test", "identification",
                   "report_date", "performed_by", "comment"]
         formfield_callback = lims_formfield
@@ -76,9 +78,14 @@ class CultureForm(LimsModelForm):
         f["colony_count"].label = "Nombre de colonies"
         f["colony_count"].help_text = "Nombre exact pour 1 à 19 colonies"
         f["sd_test"].label = "Résultat"
+        f["growth_units"].label = "Unités de croissance (GU)"
+        f["growth_units"].help_text = "Growth Units lues sur l'automate MGIT 960"
         medium = self.data.get("medium") if self.is_bound else (self.instance.medium or self.initial.get("medium"))
         if medium == "MGIT":   # lot et cotation : milieu solide LJ seulement
             for name in self.LJ_ONLY:
+                del f[name]
+        elif medium == "LJ":   # GU : automate MGIT seulement
+            for name in self.MGIT_ONLY:
                 del f[name]
         if not self.instance.id_method and not self.is_bound:
             self.initial.setdefault("id_method", self.DEFAULT_ID_METHOD)

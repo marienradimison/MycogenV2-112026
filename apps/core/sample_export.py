@@ -12,7 +12,7 @@ from django.utils import timezone
 
 NA = "NA"
 
-GX_MTB = {"NOT_DETECTED": "NON DETECTE", "TRACE": "TRACE", "VERY_LOW": "TRES FAIBLE", "LOW": "FAIBLE",
+GX_MTB = {"NOT_DETECTED": "NON DETECTE", "TRACE": "TRACE", "VERY_LOW": "TRES BAS", "LOW": "BAS",
           "MEDIUM": "MOYEN", "HIGH": "ELEVE", "VERY_HIGH": "TRES ELEVE", "DETECTED": "DETECTE",
           "INVALID": "INVALIDE", "ERROR": "ERREUR", "NO_RESULT": "PAS DE RESULTAT"}
 GX_RIF = {"DETECTED": "DETECTEE", "NOT_DETECTED": "NON DETECTEE", "INDETERMINATE": "INDETERMINEE"}
@@ -100,6 +100,8 @@ def culture(r):
     cols = [day(r.inoculated_on), CULTURE.get(r.result, NA)]
     if r.medium == "LJ":
         cols.append(quant)
+    else:
+        cols.append(num(r.growth_units))
     return cols + [day(r.result_date), num(r.ttp_days), rendered(r), IDENT.get(r.identification, NA)]
 
 
@@ -144,7 +146,7 @@ def columns():
         ("ZN", ["Date ZN", "ZN", "Quant-ZN", "Date rendu ZN"], "micro", {"method": "ZN"}, microscopy),
         ("Cult-LJ", ["Date Cult-LJ", "Cult-LJ", "Cotation-Cult-LJ", "Date sortie Cult-LJ", "Temps de positivité",
                      "Date rendu Cult-LJ", "Identification"], "culture", {"medium": "LJ"}, culture),
-        ("Cult-MGIT", ["Date Cult-MGIT", "Cult-MGIT", "Date sortie Cult-MGIT", "Temps de positivité MGIT",
+        ("Cult-MGIT", ["Date Cult-MGIT", "Cult-MGIT", "GU Cult-MGIT", "Date sortie Cult-MGIT", "Temps de positivité MGIT",
                        "Date rendu Cult-MGIT", "Identification MGIT"], "culture", {"medium": "MGIT"}, culture),
         ("DST-LJ", ["Date DST-LJ", "Groupe DST-LJ"] + [f"DST-LJ-{d}" for d in drugs] + ["Date rendu DST-LJ"],
          "dst", {"method": "LJ"}, dst(drugs)),
@@ -162,7 +164,7 @@ def columns():
 SAMPLE_HEADERS = ["N° échantillon", "Identifiant externe", "Nom et Prénom", "Date de naissance", "Age", "Sexe",
                   "Adresse", "Région", "Provenance / CDT", "Prescripteur", "Contact Prescripteur", "Hôte",
                   "Type de prélèvement", "Forme", "Aspect", "Volume (mL)", "Date de prélèvement", "Date de réception",
-                  "Projet", "Étude", "Cas", "Conforme", "Motif de non-conformité", "Statut VIH", "Statut"]
+                  "Projet", "Étude", "Cas", "Analyses déjà faites", "Conforme", "Motif de non-conformité", "Statut VIH", "Statut"]
 
 
 def sample_values(s):
@@ -174,7 +176,7 @@ def sample_values(s):
         val(p.address if p else ""), val(s.facility.region if s.facility else ""), facility, val(s.requester),
         val(s.requester_contact), val(s.host), s.type_display, s.tb_form, val(s.aspect), num(s.volume_ml),
         day(s.collected_at), day(s.received_at), val(s.project.code if s.project else ""),
-        val(s.studies_display), val(s.case_display), val(s.conform),
+        val(s.studies_display), val(s.case_display), val(s.prior_analyses_display), val(s.conform),
         val(s.non_conformity) if not s.conform else NA,
         val(p.get_hiv_status_display() if p else ""), s.get_status_display(),
     ]

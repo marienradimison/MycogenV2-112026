@@ -415,7 +415,9 @@ reconnue).
      échantillon (n° proposé automatiquement au format `26-0001`, hôte, type, précision — nature du prélèvement,
      pour le type « Autres » —, aspect, volume (mL), dates, provenance, prescripteur et
      contact du prescripteur).
-  2. *Examens* : projet / étude / cas, analyses demandées (codes de la bibliothèque), conformité. Une fois
+  2. *Examens* : projet / étude / cas, **analyses déjà faites** par la structure de provenance — FLUO-AUR
+     (date, résultat 0 / Rare avec le nombre de BAAR / 1+ / 2+ / 3+, résultat qualitatif NEG / POS) et GNX-RIF (date,
+     résultat de non détecté à très élevé, erreur ou invalide, résistance à la RIF si MTB détecté) —, analyses demandées (codes de la bibliothèque), conformité. Une fois
      l'étude choisie, le champ *Cas* suit la configuration de l'étude : liste des cas spécifiques, tous les cas du
      projet, zone de saisie libre, ou aucun cas.
 - **Tri des tables** : échantillons, résultats d'analyse et Validation sont triés par N° d'échantillon (année puis
@@ -504,13 +506,14 @@ reste possible, avec ou sans run.
 ### Saisie d'un résultat de culture (LJ et MGIT)
 Le formulaire est organisé en sections : **1 — Culture** (échantillon, milieu, décontamination, date d'ensemencement,
 nombre de tubes, étuve, lot LJ, ensemencé par) ; **2 — Résultat** (date de sortie, résultat, durée d'incubation
-calculée ; pour une culture positive : date de positivité obligatoire, délai de positivité calculé et, en LJ, cotation
+calculée, **unités de croissance (GU)** en MGIT ; pour une culture positive : date de positivité obligatoire, délai de positivité calculé et, en LJ, cotation
 et nombre de colonies) ; **3 — Identification** (méthode — Test SD (MPT64) par défaut —, date d'identification,
 résultat Positif / Négatif / Invalide, identification — CMTB, MNT…) ; **4 — Rendu** (date de rendu, réalisé par) ;
 commentaires. La lecture d'étuve renseigne aussi la cotation, les colonies et le test SD.
 
 ### Culture MGIT : formulaire et sortie culture
 - **Formulaire** (milieu MGIT) : pas de lot LJ, de cotation ni de nombre de colonies ; « **Date de sortie culture** » ;
+  **unités de croissance (GU)**, de 0 à 999, reprises de l'automate MGIT 960 quand il les transmet ;
   **durée d'incubation** (sortie − ensemencement) et **délai de positivité** (pousse détectée − ensemencement)
   calculés automatiquement.
 - **Sortie culture** (onglet de Culture MGIT, comme la lecture d'étuve LJ) : liste des cultures MGIT en cours avec
@@ -853,6 +856,7 @@ L'export JSON de l'ancien LIMS (fiches patients) est importé par :
 | 14/12/2026 | Enregistrement : volume (mL), précision réservée au type « Autres » ; SGQ : sous-module Non-conformités (signalement par tous, traitement par la qualité) |
 | 18/12/2026 | Signature apposée sur le nom du signataire ; MycoLearn : quiz (chronomètre, correction automatique) et classements par quiz et général |
 | 21/12/2026 | Non-conformités : rubriques du formulaire MYC-FIC 001/02, validation signée du superviseur, fiche PDF téléchargeable |
+| 22/12/2026 | Culture MGIT : unités de croissance (GU) ; enregistrement d'un échantillon : sous-section « Analyses déjà faites » (FLUO-AUR, GNX-RIF par la provenance : date et résultats) ; GeneXpert : « bas » et « très bas » au lieu de « faible » et « très faible » |
 
 ---
 

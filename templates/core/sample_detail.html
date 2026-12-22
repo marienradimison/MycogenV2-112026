@@ -61,6 +61,7 @@
           <dt class="col-sm-4">Prélevé / reçu</dt><dd class="col-sm-8">{{ object.collected_at|date:"d/m/Y"|default:"—" }} / {{ object.received_at|date:"d/m/Y H:i" }}</dd>
           <dt class="col-sm-4">Provenance / CDT</dt><dd class="col-sm-8">{% cell object "facility" %}</dd>
           <dt class="col-sm-4">Prescripteur</dt><dd class="col-sm-8">{{ object.requester|default:"—" }}{% if object.requester_contact %} · <span class="small">{{ object.requester_contact }}</span>{% endif %}</dd>
+          {% if object.prior_analyses %}<dt class="col-sm-4">Analyses déjà faites</dt><dd class="col-sm-8">{% for code, d, text in object.prior_analyses_list %}<div><span class="mono">{{ code }}</span>{% if d %} du {{ d|date:"d/m/Y" }}{% endif %}{% if text %} : {{ text }}{% endif %}</div>{% endfor %}<span class="small text-muted">par la structure de provenance</span></dd>{% endif %}
           {% if object.project %}
           <dt class="col-sm-4">Projet / étude / cas</dt><dd class="col-sm-8">{% cell object "project" %}{% if object.studies_display %} · {{ object.studies_display }}{% endif %}{% if object.case_display %} · {{ object.case_display }}{% endif %}</dd>
           {% endif %}
