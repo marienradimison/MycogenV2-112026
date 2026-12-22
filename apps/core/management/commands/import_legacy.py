@@ -37,7 +37,8 @@ SAMPLE_TYPES = {
 MICRO = {"negatif (absence de baar)": "NEG", "positif (1+)": "1+", "positif (2+)": "2+", "positif (3+)": "3+",
          "rare (1-29 baar)": "SCANTY"}
 GX_MTB = {"non detecte": "NOT_DETECTED", "detecte (trace)": "TRACE", "detecte (tres faible)": "VERY_LOW",
-          "detecte (faible)": "LOW", "detecte (moyen)": "MEDIUM", "detecte (eleve)": "HIGH",
+          "detecte (faible)": "LOW",
+          "detecte (tres bas)": "VERY_LOW", "detecte (bas)": "LOW", "detecte (moyen)": "MEDIUM", "detecte (eleve)": "HIGH",
           "detecte (tres eleve)": "VERY_HIGH", "invalide / erreur": "INVALID", "detecte": "DETECTED"}
 GX_RES = {"non applicable (mtb non detecte)": "NA", "non detectee (sensible)": "NOT_DETECTED",
           "detectee (resistant)": "DETECTED", "detectee": "DETECTED", "indeterminee": "INDETERMINATE"}

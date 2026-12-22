@@ -64,19 +64,30 @@ class FeedbackNov30Tests(TestCase):
         form = self.client.get(reverse("diagnostic:culture_create") + "?medium=MGIT").content.decode()
         for text in ("1 — Culture", "2 — Résultat", "3 — Identification", "4 — Rendu", "Date de sortie",
                      "Durée d&#x27;incubation (j)", "Date de positivité", "Délai de positivité (j)", "Date d&#x27;identification",
-                     'value="Test SD (MPT64)"', "Date de rendu", "Réalisé par"):
+                     'value="Test SD (MPT64)"', "Date de rendu", "Réalisé par", "Unités de croissance (GU)"):
             self.assertIn(text, form)
         for absent in ("field-lj_grade", "field-colony_count", "field-lj_lot", "field-zn_confirmation"):   # MGIT : ni lot ni cotation LJ
             self.assertNotIn(absent, form)
         r = self.client.post(reverse("diagnostic:culture_create"), {
             "sample": self.sample.pk, "medium": "MGIT", "decontamination": "NALC",
             "inoculated_on": (today - timedelta(days=12)).isoformat(), "growth_on": (today - timedelta(days=5)).isoformat(),
-            "result": "POSITIVE", "result_date": today.isoformat(), "lj_grade": "2+", "colony_count": "40"})
+            "result": "POSITIVE", "result_date": today.isoformat(), "lj_grade": "2+", "colony_count": "40",
+            "growth_units": "1200"})
+        self.assertContains(r, "inférieure ou égale à 999")   # GU : 0 à 999
+        r = self.client.post(reverse("diagnostic:culture_create"), {
+            "sample": self.sample.pk, "medium": "MGIT", "decontamination": "NALC",
+            "inoculated_on": (today - timedelta(days=12)).isoformat(), "growth_on": (today - timedelta(days=5)).isoformat(),
+            "result": "POSITIVE", "result_date": today.isoformat(), "lj_grade": "2+", "colony_count": "40",
+            "growth_units": "135"})
         self.assertEqual(r.status_code, 302)
         c = Culture.objects.get(medium="MGIT", result="POSITIVE")
-        self.assertEqual((c.ttp_days, c.incubation_days, c.lj_grade, c.colony_count), (D(7), 12, "", None))
+        self.assertEqual((c.ttp_days, c.incubation_days, c.lj_grade, c.colony_count, c.growth_units),
+                         (D(7), 12, "", None, 135))
         page = self.client.get(c.get_absolute_url()).content.decode()
         self.assertIn("Date de sortie culture", page)
+        self.assertIn("Unités de croissance (GU)", page)
+        lj = self.client.get(reverse("diagnostic:culture_create") + "?medium=LJ").content.decode()
+        self.assertNotIn("field-growth_units", lj)   # GU : automate MGIT seulement
         self.assertNotIn("Cotation LJ", page)
         # sortie culture : positive (pousse), négative à 42 j, refus d'une négative trop précoce
         pos = Culture.objects.create(sample=self.sample, medium="MGIT", inoculated_on=today - timedelta(days=10))

@@ -140,6 +140,39 @@ class SmokeTests(TestCase):
         data.update(extra)
         return data
 
+    def test_register_prior_analyses(self):
+        page = self.client.get(reverse("core:register")).content.decode()
+        self.assertLess(page.index("Projet de recherche"), page.index("Analyses déjà faites"))
+        self.assertLess(page.index("Analyses déjà faites"), page.index("Analyses demandées</div>"))
+        # contrôles : résultat obligatoire, nombre de BAAR pour « Rare », RIF si MTB détecté, cohérence NEG / POS
+        data = self.wizard_data(prior_fluo="on", prior_fluo_grade="SCANTY", prior_gnx="on", prior_gnx_mtb="LOW")
+        r = self.client.post(reverse("core:register"), data)
+        self.assertContains(r, "Indiquez le nombre exact de BAAR.")
+        self.assertContains(r, "Indiquez la résistance à la rifampicine.")
+        r = self.client.post(reverse("core:register"), self.wizard_data(prior_fluo="on", prior_fluo_grade="NEG",
+                                                                        prior_fluo_result="POS"))
+        self.assertContains(r, "est NEG.")
+        self.assertFalse(Sample.objects.filter(code=data["code"]).exists())
+        data.update(prior_fluo_date="2026-10-05", prior_fluo_afb="5", prior_gnx_date="2026-10-06",
+                    prior_gnx_rif="NOT_DETECTED")
+        self.client.post(reverse("core:register"), data)
+        s = Sample.objects.get(code=data["code"])
+        self.assertEqual(s.prior_analyses, {
+            "FLUO-AUR": {"grade": "SCANTY", "result": "POS", "afb_count": 5, "date": "2026-10-05"},
+            "GNX-RIF": {"mtb": "LOW", "rif": "NOT_DETECTED", "date": "2026-10-06"}})
+        self.assertEqual(s.prior_analyses_display, "FLUO-AUR du 05/10/2026 : Rare (5 BAAR) — POS ; "
+                                                   "GNX-RIF du 06/10/2026 : Détecté bas, RIF non détectée")
+        self.assertContains(self.client.get(s.get_absolute_url()), "Détecté bas, RIF non détectée")
+        edit = self.client.get(reverse("core:register_edit", args=[s.pk])).content.decode()
+        self.assertIn('value="2026-10-05"', edit)
+        # FLUO-AUR décochée ; GNX-RIF non détecté : la RIF n'est pas gardée
+        data.update(prior_fluo="", prior_gnx_mtb="NOT_DETECTED", prior_gnx_date="")
+        self.client.post(reverse("core:register_edit", args=[s.pk]), data)
+        s.refresh_from_db()
+        self.assertEqual(s.prior_analyses, {"GNX-RIF": {"mtb": "NOT_DETECTED"}})
+        csv = self.client.get(reverse("core:sample_list") + "?export=csv").content.decode("utf-8-sig")
+        self.assertIn("Analyses déjà faites", csv.splitlines()[0])
+
     def test_register_wizard(self):
         from apps.core.models import Patient
         data = self.wizard_data(patient_id="1-260801-0001")
@@ -150,6 +183,7 @@ class SmokeTests(TestCase):
         self.assertEqual(s.requested_analyses, ["GNX-RIF", "FLUO-AUR"])
         self.assertEqual(s.analyses_display, "GNX-RIF, FLUO-AUR")
         self.assertEqual(s.type_display, "Crachat (2 mL)")
+        self.assertEqual(s.prior_analyses, {})
         first = s.patient
         # même identifiant, patient choisi → nouvel échantillon rattaché au même patient
         self.client.post(reverse("core:register"), self.wizard_data(patient_id="1-260801-0001", code=Sample.next_code(),
@@ -836,7 +870,7 @@ class PaillasseEtTriTests(TestCase):
         self.assertIn('<b class="res-pos">Positif</b>', sheet)                 # positif : rouge
         self.assertIn('<b class="res-pos">2+</b>', sheet)
         self.assertIn('<b class="res-neg">Négative</b>', sheet)                # négatif : vert
-        self.assertIn('class="res-pos">Détecté (Faible)', sheet)
+        self.assertIn('class="res-pos">Détecté (Bas)', sheet)
         self.assertIn('class="res-neg">Non détectée (Sensible)', sheet)
 
     def test_bench_sheet_invalid_blue_and_resistance(self):

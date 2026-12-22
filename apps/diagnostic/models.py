@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator
 from django.db import models
 from django.utils import timezone
 
@@ -22,8 +23,8 @@ class GeneXpertTest(TestResult):
     MTB = [
         ("NOT_DETECTED", "MTB non détecté"),
         ("TRACE", "MTB détecté — traces"),
-        ("VERY_LOW", "MTB détecté — très faible"),
-        ("LOW", "MTB détecté — faible"),
+        ("VERY_LOW", "MTB détecté — très bas"),
+        ("LOW", "MTB détecté — bas"),
         ("MEDIUM", "MTB détecté — moyen"),
         ("HIGH", "MTB détecté — élevé"),
         ("VERY_HIGH", "MTB détecté — très élevé"),
@@ -194,6 +195,9 @@ class Culture(TestResult):
     ttp_days = models.DecimalField("délai de positivité (j)", max_digits=5, decimal_places=1,
                                    null=True, blank=True, editable=False,
                                    help_text="Calculé automatiquement : date du résultat − date d'ensemencement")
+    growth_units = models.PositiveSmallIntegerField(
+        "unités de croissance (GU)", null=True, blank=True, validators=[MaxValueValidator(999)],
+        help_text="Growth Units lues sur l'automate MGIT 960")
     lj_grade = models.CharField("cotation LJ", max_length=4, choices=LJ_GRADES, blank=True)
     colony_count = models.PositiveSmallIntegerField("nombre de colonies", null=True, blank=True)
     zn_confirmation = models.BooleanField("BAAR confirmés au ZN", null=True, blank=True)

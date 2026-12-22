@@ -40,6 +40,34 @@ des inventaires pour les rôles SL et MB).
 
 ---
 
+## 2026-12-22 — Culture MGIT : unités de croissance (GU) ; enregistrement : analyses déjà faites ; GeneXpert « bas »
+
+Migrations : `core.0032_sample_prior_analyses`, `diagnostic.0022_culture_growth_units_alter_genexperttest_mtb_result`. Après mise à jour : `migrate`.
+
+### Ajouté
+
+- **Culture MGIT : unités de croissance (GU)**, de 0 à 999, dans la section « Résultat » du formulaire (MGIT
+  seulement). Reprises automatiquement des messages de l'automate MGIT 960 quand il les envoie ; affichées sur le
+  compte rendu (colonne « Cotation / colonies / GU ») et exportées (colonne « GU Cult-MGIT »).
+  *Fichiers : `apps/diagnostic/models.py`, `apps/diagnostic/views.py`, `apps/instruments/handlers.py`*
+- **Enregistrement d'un échantillon : « Analyses déjà faites »**, entre « Projet de recherche » et « Analyses
+  demandées » : analyses faites par la structure de provenance.
+  - **FLUO-AUR** : date de réalisation, résultat (0, Rare — avec le nombre exact de BAAR, de 1 à 29 —, 1+, 2+, 3+),
+    résultat qualitatif (NEG / POS, proposé d'après le résultat et contrôlé).
+  - **GNX-RIF** : date de réalisation, résultat (non détecté, détecté trace / très bas / bas / moyen / élevé / très
+    élevé, erreur, invalide), résistance à la RIF (non détectée, détectée, indéterminée), demandée si le MTB est
+    détecté.
+
+  Visibles sur la fiche de l'échantillon, dans le récapitulatif et dans l'export (colonne « Analyses déjà faites »).
+  *Fichiers : `apps/core/models.py`, `apps/core/register.py`, `templates/core/register.html`*
+
+### Modifié
+
+- **GeneXpert** : les niveaux « faible » et « très faible » deviennent « **bas** » et « **très bas** » (saisie, fiches,
+  compte rendu ; export : « BAS », « TRES BAS »). Les résultats existants ne changent pas, seul le libellé change.
+
+---
+
 ## 2026-12-21 — Non-conformités : formulaire MYC-FIC 001/02 et fiche PDF
 
 Migrations : `quality.0006_formulaire_non_conformite`, `quality.0007_non_conformites_sources`. Après mise à jour :

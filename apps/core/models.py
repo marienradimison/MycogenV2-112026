@@ -393,6 +393,8 @@ class Sample(CodedModel):
     requester_contact = models.CharField("contact prescripteur", max_length=120, blank=True,
                                          help_text="Téléphone ou e-mail du prescripteur")
     requested_analyses = models.JSONField("analyses demandées", default=list, blank=True)
+    prior_analyses = models.JSONField("analyses déjà faites", default=dict, blank=True,
+                                      help_text="FLUO-AUR et GNX-RIF faites par la structure de provenance (date et résultats)")
     conform = models.BooleanField("conforme", default=True)
     non_conformity = models.CharField("motif de non-conformité", max_length=255, blank=True)
     status = models.CharField("statut", max_length=20, choices=STATUS, default="RECEIVED", editable=False)
@@ -452,6 +454,44 @@ class Sample(CodedModel):
     @property
     def case_display(self):
         return self.case.name if self.case_id else self.case_text
+
+    # Analyses faites par la structure de provenance avant l'envoi (prior_analyses) :
+    # {"FLUO-AUR": {"date", "grade", "afb_count", "result"}, "GNX-RIF": {"date", "mtb", "rif"}}
+    PRIOR_FLUO_GRADES = [("NEG", "0"), ("SCANTY", "Rare"), ("1+", "1+"), ("2+", "2+"), ("3+", "3+")]
+    PRIOR_FLUO_RESULTS = [("NEG", "NEG"), ("POS", "POS")]
+    PRIOR_GNX_MTB = [("NOT_DETECTED", "Non détecté"), ("TRACE", "Détecté trace"), ("VERY_LOW", "Détecté très bas"),
+                     ("LOW", "Détecté bas"), ("MEDIUM", "Détecté moyen"), ("HIGH", "Détecté élevé"),
+                     ("VERY_HIGH", "Détecté très élevé"), ("ERROR", "Erreur"), ("INVALID", "Invalide")]
+    PRIOR_GNX_DETECTED = ("TRACE", "VERY_LOW", "LOW", "MEDIUM", "HIGH", "VERY_HIGH")
+    PRIOR_GNX_RIF = [("NOT_DETECTED", "Non détectée"), ("DETECTED", "Détectée"), ("INDETERMINATE", "Indéterminée")]
+
+    @property
+    def prior_analyses_list(self):
+        """[(code, date, résultat lisible)], ex. ("FLUO-AUR", date(2026, 12, 1), "Rare (5 BAAR) — POS")."""
+        from datetime import date
+        out = []
+        for code, v in (self.prior_analyses or {}).items():
+            if not isinstance(v, dict):   # ancien format : texte libre
+                out.append((code, None, str(v or "")))
+                continue
+            if code == "FLUO-AUR":
+                text = dict(self.PRIOR_FLUO_GRADES).get(v.get("grade"), "")
+                if v.get("afb_count"):
+                    text += f" ({v['afb_count']} BAAR)"
+                if v.get("result"):
+                    text += f" — {v['result']}"
+            else:
+                text = dict(self.PRIOR_GNX_MTB).get(v.get("mtb"), "")
+                if v.get("rif"):
+                    text += f", RIF {dict(self.PRIOR_GNX_RIF)[v['rif']].lower()}"
+            out.append((code, date.fromisoformat(v["date"]) if v.get("date") else None, text))
+        return out
+
+    @property
+    def prior_analyses_display(self):
+        """Ex. « FLUO-AUR du 01/12/2026 : Rare (5 BAAR) — POS ; GNX-RIF : Détecté bas, RIF non détectée »."""
+        return " ; ".join(f"{code}{f' du {d:%d/%m/%Y}' if d else ''}{f' : {text}' if text else ''}"
+                          for code, d, text in self.prior_analyses_list)
 
     @property
     def analyses_display(self):

@@ -117,8 +117,8 @@ def crud_perm(user, crud, action):
     return user.has_perm(crud.perm(action)) and crud.has_url(view)
 
 
-MTB_LABELS = {"NOT_DETECTED": "Non détecté", "TRACE": "Détecté (Trace)", "VERY_LOW": "Détecté (Très faible)",
-              "LOW": "Détecté (Faible)", "MEDIUM": "Détecté (Moyen)", "HIGH": "Détecté (Élevé)", "VERY_HIGH": "Détecté (Très élevé)",
+MTB_LABELS = {"NOT_DETECTED": "Non détecté", "TRACE": "Détecté (Trace)", "VERY_LOW": "Détecté (Très bas)",
+              "LOW": "Détecté (Bas)", "MEDIUM": "Détecté (Moyen)", "HIGH": "Détecté (Élevé)", "VERY_HIGH": "Détecté (Très élevé)",
               "DETECTED": "Détecté", "INVALID": "Invalide", "ERROR": "Erreur", "NO_RESULT": "Pas de résultat"}
 RES_LABELS = {"DETECTED": "Détectée (Résistant)", "NOT_DETECTED": "Non détectée (Sensible)",
               "INDETERMINATE": "Indéterminée", "NA": "Non applicable"}

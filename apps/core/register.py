@@ -1,7 +1,7 @@
 """Module « Enregistrer » : enregistrement (et modification) d'un échantillon en 2 étapes.
 
 Étape 1 « Général » : fiche patient complète + informations échantillon.
-Étape 2 « Examens » : projet / étude / cas, analyses demandées, conformité.
+Étape 2 « Examens » : projet / étude / cas, analyses déjà faites (provenance), analyses demandées, conformité.
 """
 import re
 from datetime import datetime, time
@@ -94,6 +94,22 @@ class RegistrationForm(BootstrapFormMixin, forms.Form):
     case_text = forms.CharField(label="Cas", max_length=120, required=False)
     analyses = forms.MultipleChoiceField(label="Analyses", required=False, choices=[],
                                          widget=forms.CheckboxSelectMultiple)
+    # analyses déjà faites par la structure de provenance : FLUO-AUR et GNX-RIF
+    prior_fluo = forms.BooleanField(label="FLUO-AUR", required=False)
+    prior_fluo_date = forms.DateField(label="Date de réalisation", required=False,
+                                      widget=forms.DateInput(attrs=DATE, format=ISO))
+    prior_fluo_grade = forms.ChoiceField(label="Résultat", required=False,
+                                         choices=[("", "—")] + Sample.PRIOR_FLUO_GRADES)
+    prior_fluo_afb = forms.IntegerField(label="Nombre de BAAR", required=False, min_value=1, max_value=29,
+                                        help_text="Rare : nombre exact (1 à 29)")
+    prior_fluo_result = forms.ChoiceField(label="Résultat qualitatif", required=False,
+                                          choices=[("", "—")] + Sample.PRIOR_FLUO_RESULTS)
+    prior_gnx = forms.BooleanField(label="GNX-RIF", required=False)
+    prior_gnx_date = forms.DateField(label="Date de réalisation", required=False,
+                                     widget=forms.DateInput(attrs=DATE, format=ISO))
+    prior_gnx_mtb = forms.ChoiceField(label="Résultat", required=False, choices=[("", "—")] + Sample.PRIOR_GNX_MTB)
+    prior_gnx_rif = forms.ChoiceField(label="Résistance à la RIF", required=False,
+                                      choices=[("", "—")] + Sample.PRIOR_GNX_RIF)
     conform = forms.BooleanField(label="Échantillon conforme", required=False, initial=True)
     non_conformity = forms.CharField(label="Motif de non-conformité", max_length=255, required=False)
     notes = forms.CharField(label="Remarques échantillon", required=False, widget=forms.Textarea(attrs={"rows": 2}))
@@ -137,6 +153,7 @@ class RegistrationForm(BootstrapFormMixin, forms.Form):
         if any(s.project_id != getattr(project, "pk", None) for s in studies):
             self.add_error("studies", "Une des études n'appartient pas au projet choisi.")
         data["study"] = studies[0] if studies else None   # étude principale : la première cochée
+        data["prior_analyses"] = self.clean_prior(data)
         case = data.get("case")
         if case and case.project_id != getattr(project, "pk", None):
             self.add_error("case", "N'appartient pas au projet choisi.")
@@ -165,6 +182,43 @@ class RegistrationForm(BootstrapFormMixin, forms.Form):
             if not (kept or study.allowed_cases().filter(pk=case.pk).exists()):
                 self.add_error("case", f"Ce cas n'est pas autorisé pour l'étude {study.code}.")
 
+    def clean_prior(self, data):
+        """Analyses déjà faites (cases cochées) → {"FLUO-AUR": {...}, "GNX-RIF": {...}}."""
+        prior = {}
+        for key in ("fluo", "gnx"):
+            d = data.get(f"prior_{key}_date")
+            if data.get(f"prior_{key}") and d and d > timezone.localdate():
+                self.add_error(f"prior_{key}_date", "La date de réalisation est dans le futur.")
+        if data.get("prior_fluo"):
+            grade, afb, result = data.get("prior_fluo_grade"), data.get("prior_fluo_afb"), data.get("prior_fluo_result")
+            expected = "NEG" if grade == "NEG" else "POS"
+            if not grade:
+                self.add_error("prior_fluo_grade", "Indiquez le résultat de la FLUO-AUR.")
+            elif grade == "SCANTY" and not afb:
+                self.add_error("prior_fluo_afb", "Indiquez le nombre exact de BAAR.")
+            elif result and result != expected:
+                self.add_error("prior_fluo_result", f"Un résultat « {dict(Sample.PRIOR_FLUO_GRADES)[grade]} » "
+                                                    f"est {expected}.")
+            entry = {"grade": grade, "result": expected if grade else ""}
+            if grade == "SCANTY" and afb:
+                entry["afb_count"] = afb
+            if data.get("prior_fluo_date"):
+                entry["date"] = data["prior_fluo_date"].isoformat()
+            prior["FLUO-AUR"] = entry
+        if data.get("prior_gnx"):
+            mtb, rif = data.get("prior_gnx_mtb"), data.get("prior_gnx_rif")
+            if not mtb:
+                self.add_error("prior_gnx_mtb", "Indiquez le résultat du GNX-RIF.")
+            elif mtb in Sample.PRIOR_GNX_DETECTED and not rif:
+                self.add_error("prior_gnx_rif", "Indiquez la résistance à la rifampicine.")
+            entry = {"mtb": mtb}
+            if mtb in Sample.PRIOR_GNX_DETECTED and rif:   # RIF : seulement si MTB détecté
+                entry["rif"] = rif
+            if data.get("prior_gnx_date"):
+                entry["date"] = data["prior_gnx_date"].isoformat()
+            prior["GNX-RIF"] = entry
+        return prior
+
     def step_of_errors(self):
         return 1 if any(f in self.errors for f in self.STEP1) else 2
 
@@ -178,12 +232,31 @@ def initial_from(sample):
         "facility": sample.facility_id, "requester": sample.requester,
         "requester_contact": sample.requester_contact, "aspect": sample.aspect, "volume_ml": sample.volume_ml, "host": sample.host, "project": sample.project_id,
         "studies": [s.pk for s in sample.studies_list], "case": sample.case_id, "case_text": sample.case_text, "analyses": sample.requested_analyses,
+        **prior_initial(sample),
         "conform": sample.conform, "non_conformity": sample.non_conformity,
         "notes": sample.notes,
     }
     if p:
         data.update(patient_initial(p))
     return data
+
+
+def prior_initial(sample):
+    prior = {k: v for k, v in (sample.prior_analyses or {}).items() if isinstance(v, dict)}
+    fluo, gnx = prior.get("FLUO-AUR"), prior.get("GNX-RIF")
+    out = {"prior_fluo": fluo is not None, "prior_gnx": gnx is not None}
+    if fluo:
+        out.update(prior_fluo_date=fluo.get("date"), prior_fluo_grade=fluo.get("grade", ""),
+                   prior_fluo_afb=fluo.get("afb_count"), prior_fluo_result=fluo.get("result", ""))
+    if gnx:
+        out.update(prior_gnx_date=gnx.get("date"), prior_gnx_mtb=gnx.get("mtb", ""), prior_gnx_rif=gnx.get("rif", ""))
+    return out
+
+
+def prior_labels():
+    """Libellés des codes FLUO-AUR et GNX-RIF (bibliothèque de codes)."""
+    from .models import AnalysisCode
+    return dict(AnalysisCode.objects.filter(code__in=["FLUO-AUR", "GNX-RIF"]).values_list("code", "meaning"))
 
 
 def patient_initial(p):
@@ -204,7 +277,7 @@ def render_wizard(request, form, sample=None):
         "sample_fields": [form[f] for f in SAMPLE_FIELDS], "aspects": Sample.ASPECTS, "hosts": Sample.HOSTS,
         "facility_regions": {str(pk): region for pk, region in Facility.objects.filter(active=True)
                              .exclude(region="").values_list("pk", "region")},
-        "pulmonary_types": sorted(Sample.PULMONARY),
+        "pulmonary_types": sorted(Sample.PULMONARY), "prior_labels": prior_labels(),
     })
 
 
@@ -300,7 +373,7 @@ def save_registration(d, user, sample=None):
         "collected_at": timezone.make_aware(datetime.combine(collected, time(0, 0))) if collected else None,
         "received_at": d["received_at"], "project": d["project"], "study": d["study"], "case": d["case"],
         "case_text": d["case_text"],
-        "requested_analyses": d["analyses"], "conform": d["conform"],
+        "requested_analyses": d["analyses"], "prior_analyses": d["prior_analyses"], "conform": d["conform"],
         "non_conformity": "" if d["conform"] else d["non_conformity"], "notes": d["notes"],
     }
     if sample is None:

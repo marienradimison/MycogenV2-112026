@@ -239,10 +239,14 @@ def import_mgit(msg, sample, o, results):
 
     from apps.diagnostic.models import Culture
 
-    status = ttp = None
+    status = ttp = gu = None
     for r in results:
         test = " ".join(r.components(3)).upper()
         value = " ".join(r.components(4)).upper()
+        if re.search(r"\bGU\b|GROWTH UNIT", test):
+            m = re.match(r"\d+", r.component(4, 0).strip())
+            gu = int(m.group()) if m else gu
+            continue
         if "TTP" in test:
             ttp = parse_ttp_days(r.component(4, 0))
             continue
@@ -271,6 +275,8 @@ def import_mgit(msg, sample, o, results):
         obj.result_date = timezone.localdate()
     if ttp is not None:
         obj.ttp_days = Decimal(str(ttp))
+    if gu is not None:
+        obj.growth_units = min(gu, 999)
     note = f"Mis à jour automatiquement depuis {msg.instrument.name}"
     if note not in obj.comment:
         obj.comment = (obj.comment + "\n" + note).strip()
