@@ -340,7 +340,7 @@ class Sample(CodedModel):
                "Trouble", "Jaune", "Citrin", "Louche", "Visqueux"]
     HOSTS = ["Humain", "Bovin", "Porcin", "Ovin", "Caprin", "Canin", "Félin", "Faune sauvage"]
     PULMONARY = {"SPUTUM", "BAL", "GASTRIC_LAV", "GASTRIC_ASP"}
-    TB_SITES = [("PULM", "Pulmonaire"), ("EXTRA", "Extra-pulmonaire")]
+    TB_SITES = [("PULM", "Pulmonaire"), ("EXTRA", "Extra-pulmonaire"), ("LATENT", "TB latente")]
     REASONS = [
         ("DIAG", "Diagnostic"),
         ("FU", "Suivi de traitement"),
@@ -379,8 +379,9 @@ class Sample(CodedModel):
     host = models.CharField("hôte", max_length=60, blank=True, default="Humain",
                             help_text="Humain, bovin… : hôte dont provient l'échantillon")
     sample_type = models.CharField("type de prélèvement", max_length=13, choices=TYPES, default="SPUTUM")
-    tb_site = models.CharField("forme", max_length=5, choices=TB_SITES, blank=True,
-                               help_text="Pulmonaire ou extra-pulmonaire (proposée d'après le type de prélèvement)")
+    tb_site = models.CharField("forme", max_length=6, choices=TB_SITES, blank=True,
+                               help_text="Pulmonaire, extra-pulmonaire (proposée d'après le type de prélèvement) "
+                                         "ou TB latente")
     type_detail = models.CharField("précision", max_length=120, blank=True,
                                    help_text="Ex. 2 mL, lobe inférieur droit, ganglion cervical…")
     aspect = models.CharField("aspect", max_length=60, blank=True, help_text="Aspect de l'échantillon")

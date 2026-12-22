@@ -16,7 +16,7 @@ from apps.core.pdf import render_document
 
 from . import qft
 from .lj import reading_date
-from .models import QFTRun, Quantiferon
+from .models import QFTIncubation, QFTRun, Quantiferon
 
 RESULT_FIELDS = ["test_date", "report_date", "performed_by", "comment"]
 OD_FIELDS = ["od_nil", "od_tb1", "od_tb2", "od_mitogen"]
@@ -60,6 +60,48 @@ class QuantiferonForm(LimsModelForm):
         return data
 
 
+class QFTIncubationForm(LimsModelForm):
+    """Informations avant l'ELISA ; les lots et dates d'expiration reprennent ceux de la dernière incubation."""
+
+    SECTIONS = [("Incubation", "bi-clock-history", ["sample", "incubation_start", "incubation_end", "operator"]),
+                ("Tubes QuantiFERON", "bi-eyedropper", ["nil_lot", "nil_expiry", "tb1_lot", "tb1_expiry",
+                                                        "tb2_lot", "tb2_expiry", "mit_lot", "mit_expiry"]),
+                ("Commentaire", "bi-chat-left-text", ["comment"])]
+    LOTS = ["nil_lot", "nil_expiry", "tb1_lot", "tb1_expiry", "tb2_lot", "tb2_expiry", "mit_lot", "mit_expiry"]
+
+    class Meta:
+        model = QFTIncubation
+        fields = ["sample", "incubation_start", "incubation_end", "operator", "nil_lot", "nil_expiry", "tb1_lot",
+                  "tb1_expiry", "tb2_lot", "tb2_expiry", "mit_lot", "mit_expiry", "comment"]
+        formfield_callback = lims_formfield
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        f = self.fields
+        f["incubation_start"].label = "Date et heure d'incubation"
+        f["incubation_end"].label = "Date et heure de sortie d'incubation"
+        f["incubation_end"].help_text = "Incubation à 37 °C : 16 à 24 h"
+        for key, label in QFTIncubation.TUBES:
+            f[f"{key}_lot"].label = f"Lot {label}"
+            f[f"{key}_expiry"].label = f"Date exp. {label}"
+        if not self.instance.pk and not self.is_bound:
+            last = QFTIncubation.objects.order_by("-incubation_start", "-pk").first()
+            for name in self.LOTS if last else ():
+                self.initial.setdefault(name, getattr(last, name))
+
+    def sections(self):
+        return [(title, icon, [self[n] for n in names if n in self.fields]) for title, icon, names in self.SECTIONS]
+
+
+def incubation_context(obj, request):
+    rows = []
+    if obj.duration_hours is not None:
+        rows.append(("Durée d'incubation", f"{obj.duration_hours:g} h".replace(".", ",")))
+    for w in obj.warnings:
+        rows.append(("Attention", w))
+    return {"extra_details": rows}
+
+
 def qft_run_context(run, request):
     curve = run.curve
     results = list(run.results.select_related("sample", "sample__patient").order_by("sample__code"))
@@ -75,6 +117,22 @@ def qft_run_context(run, request):
 
 CRUDS = [
     Crud(
+        QFTIncubation, "qftincubation",
+        fields=QFTIncubationForm.Meta.fields,
+        form_class=QFTIncubationForm,
+        form_template="diagnostic/qft_incubation_form.html",
+        list_display=["sample", "sample__patient", "incubation_start", "incubation_end", "operator", "nil_lot",
+                      "tb1_lot", "tb2_lot", "mit_lot"],
+        search_fields=["sample__code", "sample__patient__last_name", "sample__patient__code", "nil_lot", "tb1_lot",
+                       "tb2_lot", "mit_lot"],
+        list_filter=["operator"],
+        date_filters=["incubation_start"],
+        icon="bi-clock-history",
+        extra_context=incubation_context,
+        header_links=[("Runs ELISA et fiches de résultats", "diagnostic:qftrun_list", "bi-grid-3x3-gap"),
+                      ("Résultats QuantiFERON", "diagnostic:quantiferon_list", "bi-activity")],
+    ),
+    Crud(
         QFTRun, "qftrun",
         fields=["run_id", "run_date", "operator", "kit_lot", "kit_expiry", 's1_mean', 's1_cv', 's1_qc', 's2_mean', 's2_cv', 's2_qc', 's3_mean', 's3_cv', 's3_qc', 's4_mean', 's4_cv', 's4_qc',
                 "manual_curve", "slope", "intercept", "notes"],
@@ -85,7 +143,8 @@ CRUDS = [
         icon="bi-grid-3x3-gap",
         detail_template="diagnostic/qft_run.html",
         extra_context=qft_run_context,
-        header_links=[("Résultats QuantiFERON", "diagnostic:quantiferon_list", "bi-activity")],
+        header_links=[("Incubations (avant ELISA)", "diagnostic:qftincubation_list", "bi-clock-history"),
+                      ("Résultats QuantiFERON", "diagnostic:quantiferon_list", "bi-activity")],
     ),
     Crud(
         Quantiferon, "quantiferon",
@@ -100,7 +159,8 @@ CRUDS = [
         icon="bi-activity",
         extra_context=lambda obj, request: {"doc_links": [
             ("Fiche de résultats QFT", reverse("diagnostic:quantiferon_sheet", args=[obj.pk]), "bi-file-earmark-medical")]},
-        header_links=[("Runs ELISA et fiches de résultats", "diagnostic:qftrun_list", "bi-grid-3x3-gap")],
+        header_links=[("Incubations (avant ELISA)", "diagnostic:qftincubation_list", "bi-clock-history"),
+                      ("Runs ELISA et fiches de résultats", "diagnostic:qftrun_list", "bi-grid-3x3-gap")],
     ),
 ]
 

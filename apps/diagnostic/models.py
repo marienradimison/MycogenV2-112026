@@ -586,6 +586,64 @@ class QFTRun(LimsModel):
             q.save()
 
 
+class QFTIncubation(LimsModel):
+    """QuantiFERON-TB Gold Plus avant l'ELISA : incubation des 4 tubes (Nil, TB1, TB2, Mitogène) et leurs lots."""
+
+    url_base = "diagnostic:qftincubation"
+    TUBES = [("nil", "Nil"), ("tb1", "TB1"), ("tb2", "TB2"), ("mit", "Mitogène")]
+    MIN_HOURS, MAX_HOURS = 16, 24   # incubation à 37 °C : 16 à 24 h (notice Qiagen)
+
+    sample = models.ForeignKey("core.Sample", verbose_name="échantillon", on_delete=models.PROTECT,
+                               related_name="qft_incubations")
+    incubation_start = models.DateTimeField("début d'incubation")
+    incubation_end = models.DateTimeField("sortie d'incubation", null=True, blank=True)
+    operator = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="opérateur", on_delete=models.SET_NULL,
+                                 null=True, blank=True, related_name="qft_incubations")
+    nil_lot = models.CharField("lot Nil", max_length=30, blank=True)
+    nil_expiry = models.DateField("date d'expiration Nil", null=True, blank=True)
+    tb1_lot = models.CharField("lot TB1", max_length=30, blank=True)
+    tb1_expiry = models.DateField("date d'expiration TB1", null=True, blank=True)
+    tb2_lot = models.CharField("lot TB2", max_length=30, blank=True)
+    tb2_expiry = models.DateField("date d'expiration TB2", null=True, blank=True)
+    mit_lot = models.CharField("lot Mitogène", max_length=30, blank=True)
+    mit_expiry = models.DateField("date d'expiration Mitogène", null=True, blank=True)
+    comment = models.TextField("commentaire", blank=True)
+
+    class Meta:
+        verbose_name = "incubation QuantiFERON"
+        verbose_name_plural = "incubations QuantiFERON"
+        ordering = ["-incubation_start"]
+
+    def __str__(self):
+        return f"Incubation QFT — {self.sample.code}"
+
+    def clean(self):
+        super().clean()
+        if self.incubation_start and self.incubation_end and self.incubation_end <= self.incubation_start:
+            raise ValidationError({"incubation_end": "La sortie d'incubation doit suivre le début d'incubation."})
+
+    @property
+    def duration_hours(self):
+        if self.incubation_start and self.incubation_end:
+            return round((self.incubation_end - self.incubation_start).total_seconds() / 3600, 1)
+        return None
+
+    @property
+    def warnings(self):
+        """Durée hors 16–24 h, tubes périmés à la date d'incubation."""
+        out = []
+        h = self.duration_hours
+        if h is not None and not self.MIN_HOURS <= h <= self.MAX_HOURS:
+            out.append(f"Durée d'incubation de {h:g} h, hors {self.MIN_HOURS}–{self.MAX_HOURS} h".replace(".", ","))
+        if self.incubation_start:
+            day = timezone.localtime(self.incubation_start).date()
+            for key, label in self.TUBES:
+                exp = getattr(self, f"{key}_expiry")
+                if exp and exp < day:
+                    out.append(f"Tube {label} périmé (expiration le {exp:%d/%m/%Y})")
+        return out
+
+
 class Quantiferon(TestResult):
     """QuantiFERON-TB Gold Plus — interprétation automatique selon l'algorithme Qiagen.
     UI/mL saisis directement, ou calculés depuis les DO brutes et la courbe standard du run ELISA."""

@@ -51,6 +51,8 @@ class Equipment(LimsModel):
     commissioned_on = models.DateField("mise en service", null=True, blank=True)
     responsible = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="référent", on_delete=models.SET_NULL,
                                     null=True, blank=True, related_name="equipment")
+    responsible_name = models.CharField("référent (sans compte)", max_length=120, blank=True,
+                                        help_text="Nom du référent s'il n'a pas de compte MYCOGEN")
     supplier = models.CharField("fournisseur / maintenance", max_length=150, blank=True)
     maintenance_interval_months = models.PositiveSmallIntegerField("périodicité maintenance (mois)", null=True, blank=True)
     last_maintenance = models.DateField("dernière maintenance", null=True, blank=True)
@@ -71,6 +73,12 @@ class Equipment(LimsModel):
 
     def __str__(self):
         return f"{self.name}" + (f" ({self.inventory_number})" if self.inventory_number else "")
+
+    @property
+    def referent_display(self):
+        if self.responsible_id:
+            return self.responsible.get_full_name() or self.responsible.username
+        return self.responsible_name
 
     @staticmethod
     def add_months(d, months):

@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal as D
 
 from django.contrib.auth.models import User
@@ -25,6 +26,33 @@ class QuantiferonGeneratorTests(TestCase):
 
     def setUp(self):
         self.client.force_login(self.admin)
+
+    def test_incubation_before_elisa(self):
+        from .models import QFTIncubation
+        url = reverse("diagnostic:qftincubation_create")
+        self.assertIn(reverse("diagnostic:qftincubation_list"), self.client.get(reverse("diagnostic:qftrun_list")).content.decode())
+        form = self.client.get(url).content.decode()
+        for text in ("Date et heure d&#x27;incubation", "Date et heure de sortie d&#x27;incubation", "Opérateur",
+                     "Lot Nil", "Date exp. Nil", "Lot TB1", "Date exp. TB1", "Lot TB2", "Date exp. TB2",
+                     "Lot Mitogène", "Date exp. Mitogène"):
+            self.assertIn(text, form)
+        data = {"sample": self.sample.pk, "incubation_start": "2026-12-20T08:00", "incubation_end": "2026-12-20T07:00",
+                "operator": self.admin.pk, "nil_lot": "N1", "nil_expiry": "2027-01-31", "tb1_lot": "T1",
+                "tb1_expiry": "2027-01-31", "tb2_lot": "T2", "tb2_expiry": "2027-01-31", "mit_lot": "M1",
+                "mit_expiry": "2026-12-01"}
+        self.assertContains(self.client.post(url, data), "La sortie d&#x27;incubation doit suivre")
+        data["incubation_end"] = "2026-12-21T04:00"
+        r = self.client.post(url, data)
+        inc = QFTIncubation.objects.get()
+        self.assertRedirects(r, inc.get_absolute_url())
+        self.assertEqual(inc.duration_hours, 20)
+        self.assertEqual(inc.warnings, ["Tube Mitogène périmé (expiration le 01/12/2026)"])
+        page = self.client.get(inc.get_absolute_url()).content.decode()
+        self.assertIn("20 h", page)
+        self.assertIn("Tube Mitogène périmé", page)
+        inc.incubation_end = inc.incubation_start + timedelta(hours=26)
+        self.assertIn("Durée d'incubation de 26 h, hors 16–24 h", inc.warnings)
+        self.assertIn('value="N1"', self.client.get(url).content.decode())   # lots repris de la dernière incubation
 
     def test_curve_and_conversion_match_qiagen_sheet(self):
         curve = self.plate.curve

@@ -184,6 +184,10 @@ class SmokeTests(TestCase):
         self.assertEqual(s.analyses_display, "GNX-RIF, FLUO-AUR")
         self.assertEqual(s.type_display, "Crachat (2 mL)")
         self.assertEqual(s.prior_analyses, {})
+        data = self.wizard_data(code=Sample.next_code(), sample_type="OTHER", type_detail="Sang (tubes QFT)", tb_site="LATENT")
+        self.client.post(reverse("core:register"), data)
+        latent = Sample.objects.get(code=data["code"])
+        self.assertEqual((latent.tb_site, latent.tb_form), ("LATENT", "TB latente"))
         first = s.patient
         # même identifiant, patient choisi → nouvel échantillon rattaché au même patient
         self.client.post(reverse("core:register"), self.wizard_data(patient_id="1-260801-0001", code=Sample.next_code(),
