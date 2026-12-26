@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 
 from apps.core.crud import Crud, log
 from apps.core.forms import LimsModelForm, lims_formfield
-from apps.core.models import ActivityLog, Sample
+from apps.core.models import ActivityLog, Sample, legacy_code
 
 from .models import (PRESERVATIONS, BiobankItem, BoxMovement, InventoryLine, InventorySession, Movement,
                      StorageBox, StorageUnit, level_code)
@@ -327,7 +327,8 @@ def inventory_scan(request, pk):
         messages.error(request, "Indiquez le code lu.")
         return redirect(session.get_absolute_url())
     now = timezone.now()
-    item = BiobankItem.objects.filter(code__iexact=code).first()
+    item = (BiobankItem.objects.filter(code__iexact=code).first()
+            or BiobankItem.objects.filter(code__iexact=legacy_code(code)).first())   # étiquette « 26-0246-2 »
     line = session.lines.filter(expected_item=item).first() if item else None
     if line:
         line.found_code, line.checked_by, line.checked_at = code, request.user, now
@@ -491,9 +492,10 @@ def trace(request):
         ctx["tabs"].append((key, label, icon, f"?{params.urlencode()}", key == tab))
 
     if tab == "dossier" and q:
-        item = BiobankItem.objects.filter(code__iexact=q).select_related("box__unit", "sample", "parent", "project").first()
+        item = (BiobankItem.objects.filter(code__iexact=q) | BiobankItem.objects.filter(code__iexact=legacy_code(q))) \
+            .select_related("box__unit", "sample", "parent", "project").first()
         box = None if item else StorageBox.objects.filter(name__iexact=q).select_related("unit").first()
-        sample = None if (item or box) else Sample.objects.filter(code__iexact=q).first()
+        sample = None if (item or box) else Sample.find(q)
         if item:
             ctx.update(item_dossier(item))
         elif box:

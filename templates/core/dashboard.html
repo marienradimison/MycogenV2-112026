@@ -4,7 +4,12 @@
 <div class="page-title">
   <div class="icon"><i class="bi bi-speedometer2"></i></div>
   <h1>Tableau de bord</h1>
-  <div class="ms-auto d-flex gap-2">
+  <div class="ms-auto d-flex gap-2 align-items-center">
+    <form method="get" title="Indicateurs annuels : échantillons de l'année choisie">
+      <select class="form-select form-select-sm" name="annee" onchange="this.form.submit()" aria-label="Année">
+        {% for y in years %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>Année {{ y }}</option>{% endfor %}
+      </select>
+    </form>
     {% if perms.core.add_sample %}<a class="btn btn-sm btn-primary" href="{% url 'core:register' %}"><i class="bi bi-plus-lg"></i> Enregistrer un échantillon</a>{% endif %}
   </div>
 </div>
@@ -13,12 +18,12 @@
   {% with s=stats %}
   <div class="col-6 col-xl-3"><a class="card stat stat-link" href="{% url 'core:sample_list' %}"><div class="d-flex justify-content-between">
     <div><div class="value">{{ s.samples_today }}</div><div class="label">Échantillons aujourd'hui</div></div>
-    <i class="bi bi-droplet ico"></i></div><div class="small text-muted mt-1">{{ s.samples_week }} cette semaine · {{ s.samples_open }} en cours</div></a></div>
-  <div class="col-6 col-xl-3"><a class="card stat stat-link accent" href="{% url 'diagnostic:genexpert_list' %}"><div class="d-flex justify-content-between">
-    <div><div class="value">{{ s.xpert_pos }}<span class="fs-6 text-muted"> / {{ s.xpert_year }}</span></div><div class="label">Xpert MTB+ (année)</div></div>
+    <i class="bi bi-droplet ico"></i></div><div class="small text-muted mt-1">{{ s.samples_week }} cette semaine · {{ s.samples_open }} en cours · {{ s.samples_year }} en {{ year }}</div></a></div>
+  <div class="col-6 col-xl-3"><a class="card stat stat-link accent" href="{% url 'diagnostic:genexpert_list' %}?annee={{ year }}"><div class="d-flex justify-content-between">
+    <div><div class="value">{{ s.xpert_pos }}<span class="fs-6 text-muted"> / {{ s.xpert_year }}</span></div><div class="label">Xpert MTB+ ({{ year }})</div></div>
     <i class="bi bi-cpu ico"></i></div><div class="small text-muted mt-1"><span class="text-danger fw-semibold">{{ s.rr }}</span> résistance RIF détectée</div></a></div>
-  <div class="col-6 col-xl-3"><a class="card stat stat-link" href="{% url 'diagnostic:microscopy_list' %}"><div class="d-flex justify-content-between">
-    <div><div class="value">{{ s.micro_pos }}<span class="fs-6 text-muted"> / {{ s.micro_year }}</span></div><div class="label">Microscopies BAAR+ (année)</div></div>
+  <div class="col-6 col-xl-3"><a class="card stat stat-link" href="{% url 'diagnostic:microscopy_list' %}?annee={{ year }}"><div class="d-flex justify-content-between">
+    <div><div class="value">{{ s.micro_pos }}<span class="fs-6 text-muted"> / {{ s.micro_year }}</span></div><div class="label">Microscopies BAAR+ ({{ year }})</div></div>
     <i class="bi bi-eye ico"></i></div><div class="small text-muted mt-1">{{ s.micro_today }} aujourd'hui · FM {{ s.micro_fm }} · ZN {{ s.micro_zn }}</div></a></div>
   <div class="col-6 col-xl-3"><a class="card stat stat-link green" href="{% url 'diagnostic:culture_list' %}?result=PENDING"><div class="d-flex justify-content-between">
     <div><div class="value">{{ s.cultures_running }}</div><div class="label">Cultures en cours</div></div>

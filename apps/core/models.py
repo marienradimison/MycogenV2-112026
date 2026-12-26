@@ -33,17 +33,46 @@ class LimsModel(models.Model):
 
 
 def sample_code_order(field="code", descending=True):
-    """Tri par N° d'échantillon « AA-NNNN » : année, puis numéro (longueur puis texte, 26-9999 avant 26-10000)."""
+    """Tri par N° d'échantillon « AAAA-NNNN » : année, puis numéro (longueur puis texte, 2026-9999 avant 2026-10000)."""
     from django.db.models import F
     from django.db.models.functions import Length, Substr
-    keys = [Substr(field, 1, 3), Length(field), F(field), F("pk")]
+    keys = [Substr(field, 1, 5), Length(field), F(field), F("pk")]
     return [k.desc() if descending else k.asc() for k in keys]
 
 
 def sample_code_key(code):
     """Clé Python équivalente à sample_code_order (tri de listes déjà chargées)."""
     code = code or ""
-    return code[:3], len(code), code
+    return code[:5], len(code), code
+
+
+def data_years(qs, field="code"):
+    """Années présentes, les plus récentes en premier : d'après le n° d'échantillon (« 2026-… ») si `field` est un
+    code, sinon d'après une date."""
+    from django.db.models.functions import Substr
+    if field.endswith("code"):
+        values = qs.annotate(_y=Substr(field, 1, 4)).values_list("_y", flat=True).distinct()
+    else:
+        values = [d.year for d in qs.dates(field, "year")]
+    return sorted({int(v) for v in values if str(v).isdigit()}, reverse=True)
+
+
+def filter_year(qs, field, year):
+    """Données d'une année : échantillons « année-… » (ou résultats de ces échantillons), ou date de l'année."""
+    year = str(year or "").strip()
+    if not (year.isdigit() and len(year) == 4):
+        return qs
+    if field.endswith("code"):
+        return qs.filter(**{f"{field}__startswith": f"{year}-"})
+    return qs.filter(**{f"{field}__year": int(year)})
+
+
+def legacy_code(code):
+    """Ancien format « 26-0246 » (ou aliquot « 26-0246-2 ») → « 2026-0246 » ; autre texte : inchangé.
+    Les étiquettes déjà imprimées au format court restent ainsi lisibles (recherche, douchette, automates)."""
+    import re
+    code = (code or "").strip()
+    return re.sub(r"^(\d{2})-(?=\d{4,}(-\d+)?$)", r"20\1-", code)
 
 
 def next_code(model, field, prefix, width=5, lock=True):
@@ -357,7 +386,7 @@ class Sample(CodedModel):
         ("COMPLETED", "Terminé"),
         ("REJECTED", "Rejeté"),
     ]
-    CODE_RE = r"^\d{2}-\d{4,}$"
+    CODE_RE = r"^\d{4}-\d{4,}$"   # année-numéro : 2026-0001
 
     patient = models.ForeignKey(Patient, verbose_name="patient", on_delete=models.PROTECT,
                                 null=True, blank=True, related_name="samples")
@@ -411,12 +440,32 @@ class Sample(CodedModel):
                        ("view_validation", "Peut consulter et exporter la table de validation")]
 
     def build_prefix(self):
-        return f"{timezone.localdate():%y}-"
+        return f"{timezone.localdate():%Y}-"
 
     @classmethod
     def next_code(cls, year=None):
         year = year if year is not None else timezone.localdate().year
-        return next_code(cls, "code", f"{year % 100:02d}-", cls.code_width, lock=False)
+        return next_code(cls, "code", f"{year}-", cls.code_width, lock=False)
+
+    @staticmethod
+    def normalize_code(raw):
+        """« 2026-246 », « 26-0246 », « 26.0246 » → « 2026-0246 » ; None si ce n'est pas un n° d'échantillon."""
+        import re
+        m = re.fullmatch(r"\s*(\d{4}|\d{2})\s*[.\-/ ]\s*(\d{1,})\s*", str(raw or ""))
+        if not m:
+            return None
+        year = int(m[1]) + (2000 if len(m[1]) == 2 else 0)
+        return f"{year}-{int(m[2]):04d}"
+
+    @classmethod
+    def find(cls, ref):
+        """Échantillon d'un n° saisi ou lu (ancien format « 26-0246 » accepté)."""
+        code = cls.normalize_code(ref)
+        return cls.objects.filter(code=code).first() if code else None
+
+    @property
+    def year(self):
+        return int(self.code[:4]) if self.code[:4].isdigit() else None
 
     def __str__(self):
         return f"{self.code} ({self.get_sample_type_display()})"

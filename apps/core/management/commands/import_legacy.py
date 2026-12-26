@@ -84,9 +84,9 @@ def aware(d):
 
 
 def sample_code(raw):
-    """« 26.3454 » ou « 26-3454 » → « 26-3454 »."""
+    """« 26.3454 » ou « 26-3454 » → « 2026-3454 »."""
     m = re.fullmatch(r"\s*(?:20)?(\d{2})\s*[.\-/ ]\s*(\d{3,})\s*", str(raw or ""))
-    return f"{m[1]}-{int(m[2]):04d}" if m else None
+    return f"20{m[1]}-{int(m[2]):04d}" if m else None
 
 
 def month(value):

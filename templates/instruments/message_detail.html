@@ -28,7 +28,7 @@
       <form method="post" action="{% url 'instruments:message_action' msg.pk %}" class="mb-3">{% csrf_token %}
         <label class="form-label">Associer à l'échantillon (code Mycogen)</label>
         <div class="input-group">
-          <input class="form-control" name="sample_code" placeholder="26-0001" required>
+          <input class="form-control" name="sample_code" placeholder="2026-0001" required>
           <button class="btn btn-primary" name="action" value="assign">Associer et importer</button>
         </div>
         <div class="form-text">Ex. ID mal saisi sur l'automate. Le résultat sera créé au statut « Saisi » pour validation.</div>

@@ -35,7 +35,7 @@
 
 MYCOGEN est le système de gestion de laboratoire (LIMS) de l'Unité des Mycobactéries. Il couvre :
 
-- **la réception** des échantillons (CNRM) : enregistrement patient + prélèvement, numérotation `26-0001`, fiche
+- **la réception** des échantillons (CNRM) : enregistrement patient + prélèvement, numérotation `2026-0001` (année-numéro), fiche
   échantillon, compte rendu et fiche paillasse en PDF, validation des résultats ;
 - **le diagnostic de la tuberculose** : GeneXpert MTB/RIF Ultra et XDR, NPOC Pluslife, microscopie (Ziehl-Neelsen,
   fluorescence), culture LJ et MGIT, antibiogramme, QuantiFERON-TB Gold Plus ;
@@ -271,7 +271,7 @@ Les tables sont nommées `module_modèle` :
 | Table | Contenu |
 |---|---|
 | `core_patient` | Patients |
-| `core_sample` | Échantillons (n° `26-0001`, analyses demandées, statut) |
+| `core_sample` | Échantillons (n° `2026-0001`, analyses demandées, statut) |
 | `core_facility` | Structures de provenance / CDT |
 | `core_room` | Salles du plan de masse |
 | `core_analysiscode` | Bibliothèque de codes : analyses (GNX-RIF, Cult-LJ…), résultats (GXMOY, RIFND, RARE, 100…), antibiotiques, R/S, rôles |
@@ -372,13 +372,24 @@ signalements de bugs arrivent dans **Administration → Support** (cloche rouge 
   Dans un module, une **barre de sous-navigation** en haut de page permet de passer d'un sous-module à l'autre.
   La barre latérale se replie avec le bouton à droite du logo (choix mémorisé).
 - **Listes** : recherche, filtres, export CSV (encodé en UTF-8 : les accents s'affichent correctement dans Excel) ; **double-clic** sur une ligne pour ouvrir la fiche.
+- **Données par année** : les listes liées aux échantillons (échantillons, résultats de chaque analyse, cultures,
+  incubations QFT, aliquots, analyses WGS…) ont un filtre **Année** (« Année : toutes » par défaut). L'année est
+  celle du **n° d'échantillon** (2026-…) : un résultat rendu en janvier 2027 pour l'échantillon 2026-6180 reste dans
+  2026. L'export CSV suit le filtre et le fichier porte l'année (`sample_2026.csv`). Même filtre dans la table de
+  **Validation** (et son export) ; non-conformités : année de constat. Biobanque (rapports) et SGQ (suivi
+  performance) ont leur propre choix d'année.
+- **N° d'échantillon** : format **année-numéro** `2026-0001` (numérotation reprise à 0001 chaque année). Les
+  n° de l'ancien format court (26-0001) ont été convertis ; un n° court saisi, scanné ou reçu d'un automate est
+  encore reconnu (26-0246 → 2026-0246), de même pour les aliquots (26-0246-2 → 2026-0246-2).
 - **Bouton « ‹ Préc. »** : remonte le parcours dans l'application.
 - **Validation** : tout résultat saisi (ou reçu d'un automate) est « Saisi » ; il devient « Validé » après validation
   par un biologiste, avec un commentaire facultatif. Seuls les résultats validés figurent sur le compte rendu.
 - **Paramètres du compte** : photo de profil, thème, mot de passe, signalement de problème.
 
 ### Module 1 — Tableau de bord
-Indicateurs (échantillons du jour, Xpert MTB+, microscopies BAAR+, cultures en cours), courbe des
+Indicateurs (échantillons du jour, Xpert MTB+, microscopies BAAR+, cultures en cours) ; le sélecteur **Année** en
+haut à droite choisit l'année des indicateurs annuels (échantillons, Xpert, microscopies de l'année ; l'année en
+cours par défaut), courbe des
 échantillons reçus sur 30 jours, résultats en attente de validation, **À la une** (clic sur l'image pour agrandir),
 **Chaud Chaud Chaud!!!** (publications urgentes avec photo, réactions, commentaires, sonnerie à chaque nouvelle
 publication) et **actualités scientifiques** (3 articles par semaine sur la tuberculose : PubMed, OMS, presse
@@ -402,7 +413,8 @@ reconnue).
   projet, étude, cas, statut) ; **Export CSV** au format de l'unité : une ligne par échantillon avec patient,
   prélèvement et résultats de toutes les analyses (GNX-RIF, GNX-XDR, FLUO-AUR, ZN, Cult-LJ, Cult-MGIT, DST-LJ,
   DST-MGIT, NPOC, QFT, WGS), « NA » pour tout ce qui n'est pas renseigné ou pas applicable ; la région est celle de la provenance / CDT ; la fiche affiche patient, échantillon, analyses demandées et
-  résultats (en attente / en cours / validé), avec les boutons **Compte rendu** et **Fiche paillasse**
+  résultats (en attente / en cours / validé), avec les boutons **Compte rendu** (encadrés Échantillon à gauche,
+  Patient à droite, puis résultats validés) et **Fiche paillasse**
   (aperçu imprimable ou PDF) et **Modifier** (rouvre le formulaire d'enregistrement).
 - **Importer des échantillons (Excel)** (bouton « Importer (Excel) » de la liste, droits d'ajout et de modification
   des échantillons) : fichier .xlsx ou CSV aux colonnes de l'export, modèles `echantillons.xlsx` (patient et
@@ -422,7 +434,7 @@ reconnue).
   1. *Général* : fiche patient complète (l'âge se calcule ; l'identifiant externe peut être partagé par plusieurs
      patients : s'il existe déjà, MYCOGEN liste les patients correspondants et l'on choisit le bon — l'échantillon lui
      est rattaché, ses informations sont reprises — ou « nouveau patient ») et informations
-     échantillon (n° proposé automatiquement au format `26-0001`, hôte, type, précision — nature du prélèvement,
+     échantillon (n° proposé automatiquement au format `2026-0001` — année sur 4 chiffres, puis numéro ; un n° saisi au format court « 26-0001 » est complété —, hôte, type, précision — nature du prélèvement,
      pour le type « Autres » —, aspect, volume (mL), dates, provenance, prescripteur et
      contact du prescripteur).
   2. *Examens* : projet / étude / cas, **analyses déjà faites** par la structure de provenance — FLUO-AUR
@@ -604,8 +616,8 @@ Sept sous-modules : Aliquots & Souches, Boîtes, Congélateurs, Mouvements, Inve
 
 - **Localisation** d'un aliquot, sous forme de chemin : `MYCO-2209/E03/R01/SCH-2026-01/B07`
   (congélateur / étagère / rack / boîte / position). Étagère et rack se saisissent « 3 » ou « E03 », « 1 » ou « R01 ».
-- **Aliquots & Souches** : le code de l'aliquot est le **n° de l'échantillon source** (26-4244) ; les aliquots
-  suivants du même échantillon reçoivent 26-4244-2, 26-4244-3… En choisissant l'échantillon source (ou l'aliquot
+- **Aliquots & Souches** : le code de l'aliquot est le **n° de l'échantillon source** (2026-4244) ; les aliquots
+  suivants du même échantillon reçoivent 2026-4244-2, 2026-4244-3… (une étiquette imprimée à l'ancien format « 26-4244-2 » est toujours reconnue) En choisissant l'échantillon source (ou l'aliquot
   parent), le **projet** et l'**étiquette / ID externe** (identifiant externe saisi à l'enregistrement de l'échantillon) se remplissent
   automatiquement. Champ **solution de conservation** (glycérol 15 %, tampon TE, RNAlater… ou saisie libre).
 - **Boîtes** : nom automatique `<abréviation du type>-<année>-<n°>` (ADN-2026-01, SCH-2027-12, PLA-2026-04…).
@@ -767,7 +779,7 @@ L'export JSON de l'ancien LIMS (fiches patients) est importé par :
   est complétée sur les fiches déjà importées. Tant qu'elle ne l'est pas, elle figure dans les remarques de
   l'échantillon.
 - `import_rapport.csv` : statut de chaque fiche (importée, doublon, ignorée) et points à vérifier.
-- Règles : n° « 26.3454 » → « 26-3454 » ; deux fiches pour un même n° → la plus récente ; même identifiant
+- Règles : n° « 26.3454 » → « 2026-3454 » ; deux fiches pour un même n° → la plus récente ; même identifiant
   externe et même nom → même patient ; même identifiant, autre nom → autre patient (l'identifiant est conservé) ; un résultat rendu dans
   l'ancien LIMS est importé validé (date de rendu = date de validation), sinon à valider ; culture « En cours » →
   en étuve ; antibiogramme → MGIT ; QuantiFERON (valeurs absentes de l'export) → noté en remarque ; les signatures
@@ -881,6 +893,7 @@ L'export JSON de l'ancien LIMS (fiches patients) est importé par :
 | 21/12/2026 | Non-conformités : rubriques du formulaire MYC-FIC 001/02, validation signée du superviseur, fiche PDF téléchargeable |
 | 22/12/2026 | Culture MGIT : unités de croissance (GU) ; enregistrement d'un échantillon : sous-section « Analyses déjà faites » (FLUO-AUR, GNX-RIF par la provenance : date et résultats) ; GeneXpert : « bas » et « très bas » au lieu de « faible » et « très faible » |
 | 23/12/2026 | Matériels : import / export Excel (modèle materiel_tidy.xlsx, mise à jour par réimport) ; import d'échantillons et de résultats depuis Excel (echantillons.xlsx / echantillons-res.xlsx) ; forme « TB latente » ; QuantiFERON : incubation avant l'ELISA (heures, opérateur, lots et expirations des tubes) |
+| 23/12/2026 | N° d'échantillon au format année-numéro (2026-0001), anciens n° convertis ; filtre Année sur les listes, la validation, les exports et le tableau de bord ; compte rendu : Échantillon à gauche, Patient à droite |
 
 ---
 

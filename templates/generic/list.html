@@ -31,7 +31,7 @@
       {% for f in filters %}
       <div class="col-md-2">
         <select class="form-select form-select-sm" name="{{ f.name }}" onchange="this.form.submit()">
-          <option value="">{{ f.label }} : tous</option>
+          <option value="">{{ f.label }} : {{ f.all|default:"tous" }}</option>
           {% for k, v in f.choices %}<option value="{{ k }}" {% if f.value == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
         </select>
       </div>

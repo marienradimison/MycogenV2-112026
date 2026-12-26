@@ -184,7 +184,7 @@ def run_add_results(request, pk):
             ods = {n: (columns[n][i] if i < len(columns[n]) else "").strip() for n in fields}
             if not code and not any(ods.values()):
                 continue
-            sample = Sample.objects.filter(code=code).first()
+            sample = Sample.find(code)
             if not sample:
                 errors.append(f"{code or '(vide)'} : échantillon introuvable")
                 continue
@@ -340,7 +340,7 @@ def run_new(request):
             ods = {n: (post.getlist(n)[i] if i < len(post.getlist(n)) else "").strip() for n in OD_FIELDS}
             if not code and not any(ods.values()):
                 continue
-            sample = Sample.objects.filter(code=code).first()
+            sample = Sample.find(code)
             if not sample:
                 errors.append(f"Patient {i + 1} : échantillon « {code or '?'} » introuvable.")
             elif not all(ods.values()):

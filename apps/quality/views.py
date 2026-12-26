@@ -139,6 +139,7 @@ CRUDS = [
                        "reported_by__last_name", "reported_by__first_name", "reported_by__username"],
         list_filter=["status", "category", "severity"],
         date_filters=["detected_on"],
+        year_field="detected_on",   # année de constat (l'échantillon concerné est facultatif)
         icon="bi-exclamation-triangle",
     ),
     Crud(

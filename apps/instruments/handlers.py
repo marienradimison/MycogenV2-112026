@@ -23,7 +23,7 @@ def find_sample(ref):
     ref = (ref or "").strip()
     if not ref:
         return None
-    return (Sample.objects.filter(code__iexact=ref).first()
+    return (Sample.find(ref)
             or Sample.objects.filter(external_id__iexact=ref).first())
 
 

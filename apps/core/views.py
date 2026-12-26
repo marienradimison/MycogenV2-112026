@@ -123,14 +123,19 @@ def dashboard(request):
 
     from .validation import with_results
 
+    from .models import data_years, filter_year
+
     today = timezone.localdate()
     start_week = today - timedelta(days=today.weekday())
-    year_start = today.replace(month=1, day=1)
+    # indicateurs annuels : échantillons de l'année choisie (n° « 2026-… »), l'année en cours par défaut
+    years = sorted(set(data_years(Sample.objects.all())) | {today.year}, reverse=True)
+    year = request.GET.get("annee", "")
+    year = int(year) if year.isdigit() and int(year) in years else today.year
 
-    xpert_year = GeneXpertTest.objects.filter(test_date__gte=year_start)
+    xpert_year = filter_year(GeneXpertTest.objects.all(), "sample__code", year)
     xpert_pos = xpert_year.exclude(mtb_result__in=["NOT_DETECTED", "INVALID", "ERROR", "NO_RESULT"])
     rr = xpert_year.filter(rif_result="DETECTED").count()
-    micro_year = Microscopy.objects.filter(test_date__gte=year_start)
+    micro_year = filter_year(Microscopy.objects.all(), "sample__code", year)
     micro_pos = micro_year.filter(grade__in=["SCANTY", "1+", "2+", "3+"])
 
     if settings.NEWS_AUTO_FETCH:
@@ -153,6 +158,7 @@ def dashboard(request):
             "samples_today": Sample.objects.filter(received_at__date=today).count(),
             "samples_week": Sample.objects.filter(received_at__date__gte=start_week).count(),
             "samples_open": Sample.objects.filter(status__in=["RECEIVED", "IN_PROGRESS"]).count(),
+            "samples_year": filter_year(Sample.objects.all(), "code", year).count(),
             "patients": Patient.objects.count(),
             "xpert_year": xpert_year.count(),
             "xpert_pos": xpert_pos.count(),
@@ -168,6 +174,7 @@ def dashboard(request):
         "chart_values": [counts.get(d, 0) for d in days],
         "pending": pending,
         "news": news.current_articles(),
+        "year": year, "years": years,
     }
     from apps.feed.models import Highlight
     from apps.feed.views import decorate, posts_queryset

@@ -64,7 +64,7 @@ class RegistrationForm(BootstrapFormMixin, forms.Form):
                                     widget=forms.Textarea(attrs={"rows": 2}))
     # --- Étape 1 : échantillon
     code = forms.CharField(label="N° Échantillon", max_length=30,
-                           widget=forms.TextInput(attrs={"pattern": r"\d{2}-\d{4,}", "placeholder": "26-0001"}))
+                           widget=forms.TextInput(attrs={"pattern": r"\d{2,4}[\-.]\d{1,}", "placeholder": "2026-0001"}))
     host = forms.CharField(label="Hôte", max_length=60, required=False,
                            widget=forms.TextInput(attrs={"list": "host-options", "autocomplete": "off"}))
     sample_type = forms.ChoiceField(label="Type de prélèvement", choices=[("", "—")] + Sample.TYPES)
@@ -130,14 +130,14 @@ class RegistrationForm(BootstrapFormMixin, forms.Form):
         self.fields["analyses"].choices = analysis_choices(instance)
 
     def clean_code(self):
-        code = self.cleaned_data["code"].strip()
+        code = Sample.normalize_code(self.cleaned_data["code"]) or self.cleaned_data["code"].strip()
         if not re.fullmatch(Sample.CODE_RE, code):
-            raise forms.ValidationError("Format attendu : année-numéro, ex. 26-0001.")
+            raise forms.ValidationError("Format attendu : année-numéro, ex. 2026-0001.")
         qs = Sample.objects.filter(code=code)
         if self.instance:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
-            raise forms.ValidationError(f"Le n° {code} existe déjà. Prochain n° libre : {Sample.next_code(2000 + int(code[:2]))}.")
+            raise forms.ValidationError(f"Le n° {code} existe déjà. Prochain n° libre : {Sample.next_code(int(code[:4]))}.")
         return code
 
     def clean_birth_date(self):
@@ -331,7 +331,7 @@ def save_or_flag_duplicate(form, user, sample=None):
         if sample is not None:
             sample.refresh_from_db()
         form.add_error("code", f"Le n° {code} vient d'être attribué sur un autre poste. "
-                               f"Prochain n° libre : {Sample.next_code(2000 + int(code[:2]))}.")
+                               f"Prochain n° libre : {Sample.next_code(int(code[:4]))}.")
         return None
 
 

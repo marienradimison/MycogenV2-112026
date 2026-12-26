@@ -20,7 +20,7 @@ class FeedbackNov30Tests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.admin = User.objects.create_superuser("adm", "a@example.org", "x", first_name="Marien")
-        cls.sample = Sample.objects.create(code="26-8001", patient=Patient.objects.create(last_name="TEST", sex="M"))
+        cls.sample = Sample.objects.create(code="2026-8001", patient=Patient.objects.create(last_name="TEST", sex="M"))
 
     def setUp(self):
         self.client.force_login(self.admin)
@@ -51,7 +51,7 @@ class FeedbackNov30Tests(TestCase):
         self.assertEqual(str(run), "Run ELISA ELISA-1")
         self.assertContains(self.client.get(reverse("diagnostic:qftrun_list")), "Runs ELISA")
         r = self.client.post(reverse("diagnostic:qftrun_add_results", args=[run.pk]), {
-            "mode": "iu", "sample": ["26-8001"], "v_nil": ["0,10"], "v_tb1": ["0.95"], "v_tb2": ["0.20"],
+            "mode": "iu", "sample": ["2026-8001"], "v_nil": ["0,10"], "v_tb1": ["0.95"], "v_tb2": ["0.20"],
             "v_mitogen": [">10"]}, follow=True)
         self.assertContains(r, "1 résultat(s) ajouté(s)")
         q = Quantiferon.objects.get(run=run)
@@ -116,7 +116,7 @@ class ElisaRunFormTests(TestCase):
     def setUpTestData(cls):
         cls.admin = User.objects.create_superuser("adm", "a@example.org", "x", first_name="Marien")
         p = Patient.objects.create(last_name="RANAIVOSON", first_name="Francois", sex="M", code="P-TASA-008")
-        cls.sample = Sample.objects.create(code="26-5483", patient=p, requester="Dr R")
+        cls.sample = Sample.objects.create(code="2026-5483", patient=p, requester="Dr R")
 
     def setUp(self):
         self.client.force_login(self.admin)
@@ -125,7 +125,7 @@ class ElisaRunFormTests(TestCase):
         d = {"run_date": "2026-11-04", "operator": self.admin.pk, "kit_lot": "58108959", "action": "print",
              "s1_mean": "1,005", "s1_cv": "4,2", "s1_qc": "PASS", "s2_mean": "0,287", "s2_cv": "8,9", "s2_qc": "PASS",
              "s3_mean": "0,079", "s3_qc": "PASS", "s4_mean": "0,007", "s4_qc": "PASS",
-             "sample": ["26-5483"], "od_nil": ["0,031"], "od_tb1": ["0.248"], "od_tb2": ["0.178"], "od_mitogen": ["OVER"]}
+             "sample": ["2026-5483"], "od_nil": ["0,031"], "od_tb1": ["0.248"], "od_tb2": ["0.178"], "od_mitogen": ["OVER"]}
         d.update(extra)
         return d
 
@@ -135,7 +135,7 @@ class ElisaRunFormTests(TestCase):
                      "Générer / Imprimer la fiche", "Charger l'exemple", "Nouvelle saisie", "Ajouter un patient"):
             self.assertIn(text, page)
         self.assertIn(reverse("diagnostic:qftrun_new"), self.client.get(reverse("diagnostic:qftrun_list")).content.decode())
-        info = self.client.get(reverse("diagnostic:qft_sample_info"), {"code": "26-5483"}).json()
+        info = self.client.get(reverse("diagnostic:qft_sample_info"), {"code": "2026-5483"}).json()
         self.assertEqual((info["patient"], info["requester"]), ("RANAIVOSON Francois", "Dr R"))
         self.assertFalse(self.client.get(reverse("diagnostic:qft_sample_info"), {"code": "00-0000"}).json()["found"])
 
@@ -173,6 +173,6 @@ class ElisaRunFormTests(TestCase):
         sheet = self.client.get(reverse("diagnostic:qftrun_sheets", args=[run.pk])).content.decode()
         self.assertNotIn("31/10/2026", sheet)
         self.assertNotIn("expiration", sheet.lower())
-        self.assertIn("RANAIVOSON FRANCOIS | 26-5483 | P-TASA-008", sheet)
+        self.assertIn("RANAIVOSON FRANCOIS | 2026-5483 | P-TASA-008", sheet)
         self.assertIn("Logo_ipm.png", sheet)                                 # IPM à gauche
         self.assertNotIn("MycobacteriaUnit.png", sheet)   # logo de l'unité désactivé (validation hiérarchique)

@@ -74,7 +74,7 @@ class IncubatorReadingTests(TestCase):
         cls.cultures = []
         for i in range(300):   # grande étuve : plus de 1 000 champs de formulaire
             p = Patient.objects.create(last_name=f"PATIENT{i}", sex="M", code=f"EXT-{i}")
-            s = Sample.objects.create(code=f"26-{7000 + i}", patient=p)
+            s = Sample.objects.create(code=f"2026-{7000 + i}", patient=p)
             c = Culture.objects.create(sample=s, medium="LJ", tube_count=2,
                                        inoculated_on=today - timedelta(days=100 if i % 2 else 20))
             if not c.tubes.exists():
@@ -102,11 +102,11 @@ class IncubatorReadingTests(TestCase):
                       "Rechercher un échantillon", "Mois d'ensemencement"):
             self.assertIn(label, page)
         self.assertNotIn("90 jours et plus", page)
-        one = self.client.get(url, {"q": "26-7005"}).content.decode()
-        self.assertIn("26-7005", one)
-        self.assertNotIn("26-7006", one)
+        one = self.client.get(url, {"q": "2026-7005"}).content.decode()
+        self.assertIn("2026-7005", one)
+        self.assertNotIn("2026-7006", one)
         self.assertIn("1 culture(s) sur 300", one)
-        self.assertIn("26-7007", self.client.get(url, {"q": "ext-7"}).content.decode())   # identifiant externe
+        self.assertIn("2026-7007", self.client.get(url, {"q": "ext-7"}).content.decode())   # identifiant externe
         old = (timezone.localdate() - timedelta(days=100)).isoformat()
         by_date = self.client.get(url, {"ensemence": old}).content.decode()
         self.assertIn("150 culture(s) sur 300", by_date)
