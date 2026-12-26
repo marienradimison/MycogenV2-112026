@@ -3,7 +3,7 @@
 Fichiers modèles : `echantillons.xlsx` (26 colonnes : patient et échantillon) et `echantillons-res.xlsx` (mêmes
 colonnes + résultats de toutes les analyses). « NA » ou une cellule vide = non renseigné.
 
-- Un échantillon est reconnu par son n° (ex. 26-0001) : il est mis à jour avec les valeurs renseignées du fichier
+- Un échantillon est reconnu par son n° (ex. 2026-0001 ; l'ancien format 26-0001 est accepté) : il est mis à jour avec les valeurs renseignées du fichier
   (les cellules vides ou « NA » ne modifient rien) ; sinon il est créé avec son patient.
 - Patient d'un nouvel échantillon : même identifiant externe et même nom, à défaut même nom et même date de
   naissance ; sinon un nouveau patient est créé.
@@ -398,9 +398,9 @@ def analyse(data, filename, user):
     lk, seen, result = Lookups(), {}, []
     for line, cells in rows:
         row = Row(line, cells)
-        code = row.get("N° Échantillon")
+        code = Sample.normalize_code(row.get("N° Échantillon")) or row.get("N° Échantillon")
         if not re.fullmatch(Sample.CODE_RE, code):
-            row.errors.append(f"n° d'échantillon « {code} » invalide (ex. 26-0001)")
+            row.errors.append(f"n° d'échantillon « {code} » invalide (ex. 2026-0001)")
         elif code in seen:
             row.errors.append(f"n° {code} déjà présent ligne {seen[code]}")
         seen.setdefault(code, line)

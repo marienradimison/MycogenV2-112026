@@ -55,7 +55,9 @@ def validation(request):
             messages.warning(request, "Aucun résultat sélectionné.")
         return redirect(f"{request.path}?{request.POST.get('querystring', '')}")
 
-    f = {k: request.GET.get(k, "").strip() for k in ("analyse", "du", "au", "projet", "q", "statut")}
+    from .models import Sample, data_years, filter_year
+
+    f = {k: request.GET.get(k, "").strip() for k in ("analyse", "du", "au", "projet", "q", "statut", "annee")}
     rows, lib = collect_rows(cruds, f, limit=None if request.GET.get("export") == "csv" else 500)
     if request.GET.get("export") == "csv":
         return export_csv(rows, f)
@@ -66,12 +68,14 @@ def validation(request):
         for t in r["codes"]:
             used.update({p: lib[p].meaning for p in t["label"].split() if p in lib})
     statuses = STATUS_FILTERS[f["statut"]] if f["statut"] in STATUS_FILTERS else STATUS_FILTERS[""]
-    tabs = [dict(t, count=t["qs"]().filter(result_status__in=statuses).count()) for t in validation_tabs(cruds)]
+    tabs = [dict(t, count=filter_year(t["qs"]().filter(result_status__in=statuses), "sample__code", f["annee"]).count())
+            for t in validation_tabs(cruds)]
     tabs = [t for t in tabs if t["fixed"] or t["count"]]
     return render(request, "core/validation.html", {
         "rows": rows, "legend": sorted(used.items()), "tabs": tabs, "f": f,
         "total": sum(t["count"] for t in tabs), "statut_choices": STATUS_CHOICES,
         "projects": Project.objects.order_by("code"), "querystring": request.GET.urlencode(),
+        "years": data_years(Sample.objects.all()),
         "export_query": export_query(request.GET), "can_validate": can_validate,
     })
 
@@ -138,7 +142,7 @@ def with_results(qs):
 
 
 def collect_rows(cruds, f, limit=500):
-    from .models import AnalysisCode, sample_code_key, sample_code_order
+    from .models import AnalysisCode, filter_year, sample_code_key, sample_code_order
 
     catalog, lib = AnalysisCode.catalog(), AnalysisCode.result_catalog()
     d_from, d_to = parse_date(f["du"]), parse_date(f["au"])
@@ -152,6 +156,7 @@ def collect_rows(cruds, f, limit=500):
         qs = tab["qs"]().filter(result_status__in=statuses).select_related(
             "sample", "sample__patient", "sample__project", "performed_by", "validated_by")
         qs = rendered_between(qs, d_from, d_to)
+        qs = filter_year(qs, "sample__code", f.get("annee"))
         if f["projet"].isdigit():
             qs = qs.filter(sample__project_id=f["projet"])
         if f["q"]:
@@ -194,6 +199,8 @@ def export_csv(rows, f):
     from django.http import HttpResponse
 
     name = f["analyse"] or "global"
+    if f.get("annee"):
+        name += f"_{f['annee']}"
     resp = HttpResponse(content_type="text/csv; charset=utf-8")
     resp["Content-Disposition"] = f'attachment; filename="validation_{name}_{timezone.localdate():%Y-%m-%d}.csv"'
     resp.write("﻿")  # BOM UTF-8 : Excel affiche correctement les accents

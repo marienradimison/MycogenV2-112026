@@ -31,7 +31,7 @@ class AlgorithmTests(TestCase):
 
     def test_sample_codes_sequential(self):
         from django.utils import timezone
-        yy = f"{timezone.localdate():%y}"
+        yy = f"{timezone.localdate():%Y}"
         a, b = Sample.objects.create(), Sample.objects.create()
         self.assertEqual((a.code, b.code), (f"{yy}-0001", f"{yy}-0002"))
         Sample.objects.create(code=f"{yy}-9999")
@@ -337,7 +337,7 @@ class SmokeTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "existe déjà")
         self.assertEqual(r.context["step"], 1)
-        r = self.client.post(reverse("core:register"), self.wizard_data(code="2026-1"))
+        r = self.client.post(reverse("core:register"), self.wizard_data(code="X-1"))
         self.assertContains(r, "Format attendu")
         p1 = Project.objects.first()
         p2 = Project.objects.create(code="AUTRE", title="x", principal_investigator="y")
@@ -358,16 +358,16 @@ class SmokeTests(TestCase):
         self.assertIn(f'data-cases="{index.pk}"', page)
         self.assertIn('data-label="N° d&#x27;inclusion"', page)
         # cas hors de la liste de l'étude → refusé
-        r = self.client.post(reverse("core:register"), self.wizard_data(code="26-9101", project=p.pk,
+        r = self.client.post(reverse("core:register"), self.wizard_data(code="2026-9101", project=p.pk,
                                                                         studies=listed.pk, case=contact.pk))
         self.assertContains(r, "pas autorisé pour l&#x27;étude L")
-        self.client.post(reverse("core:register"), self.wizard_data(code="26-9101", project=p.pk,
+        self.client.post(reverse("core:register"), self.wizard_data(code="2026-9101", project=p.pk,
                                                                     studies=listed.pk, case=index.pk))
-        self.assertEqual(Sample.objects.get(code="26-9101").case, index)
+        self.assertEqual(Sample.objects.get(code="2026-9101").case, index)
         # étude à cas saisi : le texte est conservé, la liste ignorée
-        self.client.post(reverse("core:register"), self.wizard_data(code="26-9102", project=p.pk, studies=typed.pk,
+        self.client.post(reverse("core:register"), self.wizard_data(code="2026-9102", project=p.pk, studies=typed.pk,
                                                                     case=index.pk, case_text="INC-042"))
-        s = Sample.objects.get(code="26-9102")
+        s = Sample.objects.get(code="2026-9102")
         self.assertEqual((s.case, s.case_text, s.case_display), (None, "INC-042", "INC-042"))
         self.assertIn("INC-042", self.client.get(s.get_absolute_url()).content.decode())
         # configuration : les cas d'une étude doivent appartenir à son projet
@@ -450,8 +450,8 @@ class SmokeTests(TestCase):
 
     def test_sample_status_automatic(self):
         from apps.diagnostic.models import Culture, Microscopy
-        self.client.post(reverse("core:register"), self.wizard_data(code="26-9201", analyses=["ZN", "Cult-LJ"]))
-        s = Sample.objects.get(code="26-9201")
+        self.client.post(reverse("core:register"), self.wizard_data(code="2026-9201", analyses=["ZN", "Cult-LJ"]))
+        s = Sample.objects.get(code="2026-9201")
         self.assertEqual(s.status, "RECEIVED")                       # saisie faite
         m = Microscopy.objects.create(sample=s, method="ZN", grade="1+")
         s.refresh_from_db()
@@ -495,7 +495,7 @@ class SmokeTests(TestCase):
         from decimal import Decimal
 
         from apps.diagnostic.models import Culture, NPOCTest, Quantiferon
-        s = Sample.objects.create(code="26-9301")
+        s = Sample.objects.create(code="2026-9301")
         Culture.objects.create(sample=s, medium="LJ", inoculated_on="2026-09-01", result="CONTAMINATED",
                                result_date="2026-09-20")
         Culture.objects.create(sample=s, medium="MGIT", inoculated_on="2026-09-01")
@@ -504,7 +504,7 @@ class SmokeTests(TestCase):
         Quantiferon.objects.create(sample=s, nil=Decimal("9"), tb1=1, tb2=1, mitogen=5)
         NPOCTest.objects.create(sample=s, mtb_result="INVALID")
         NPOCTest.objects.create(sample=s, mtb_result="NOT_DETECTED")
-        html = self.client.get(reverse("core:validation") + "?q=26-9301").content.decode()
+        html = self.client.get(reverse("core:validation") + "?q=2026-9301").content.decode()
         self.assertIn('class="rcode rcode-alert" title="Contaminée">Contaminée<', html)
         self.assertNotIn('class="rcode rcode-pending"', html)   # culture en étuve : pas encore de résultat à valider
         self.assertIn(">Positive<", html)
@@ -516,9 +516,9 @@ class SmokeTests(TestCase):
     def test_sample_table_and_export(self):
         from apps.diagnostic.models import DST
         self.client.post(reverse("core:register"), self.wizard_data(
-            code="26-9401", analyses=["GNX-RIF"], aspect="Muco-purulent", requester_contact="034 11 222 33",
+            code="2026-9401", analyses=["GNX-RIF"], aspect="Muco-purulent", requester_contact="034 11 222 33",
             host="Bovin"))
-        s = Sample.objects.get(code="26-9401")
+        s = Sample.objects.get(code="2026-9401")
         self.assertEqual((s.aspect, s.requester_contact), ("Muco-purulent", "034 11 222 33"))
         GeneXpertTest.objects.create(sample=s, assay="ULTRA", mtb_result="HIGH", rif_result="DETECTED").validate(self.admin)
         DST.objects.create(sample=s, method="MGIT", panel="FIRST",
@@ -528,13 +528,13 @@ class SmokeTests(TestCase):
             self.assertIn(col, lst)
         self.assertNotIn("Analyses demandées", lst)
         self.assertIn('aspect-options', self.client.get(reverse("core:register")).content.decode())
-        raw = self.client.get(reverse("core:sample_list") + "?q=26-9401&export=csv").content
+        raw = self.client.get(reverse("core:sample_list") + "?q=2026-9401&export=csv").content
         self.assertTrue(raw.startswith(bytes.fromhex("efbbbf")))   # BOM UTF-8
         head, line = raw.decode("utf-8-sig").splitlines()[:2]
         row = dict(zip(head.split(";"), line.split(";")))
         self.assertTrue(head.startswith("N° échantillon;Identifiant externe;Nom et Prénom;Date de naissance;Age;Sexe"))
         self.assertEqual((row["N° échantillon"], row["Contact Prescripteur"], row["Aspect"], row["Forme"], row["Hôte"]),
-                         ("26-9401", "034 11 222 33", "Muco-purulent", "Pulmonaire", "Bovin"))
+                         ("2026-9401", "034 11 222 33", "Muco-purulent", "Pulmonaire", "Bovin"))
         self.assertEqual((row["GNX-RIF"], row["Resistance RIF"]), ("ELEVE", "DETECTEE"))
         self.assertNotEqual(row["Date rendu GNX-RIF"], "NA")
         self.assertEqual((row["DST-MGIT-INH"], row["DST-MGIT-STR"], row["DST-MGIT-EMB"]), ("RESISTANT", "SENSIBLE", "NON FAIT"))
@@ -545,38 +545,38 @@ class SmokeTests(TestCase):
         from apps.core.models import Facility, Patient
         cdt = Facility.objects.create(code="T999", name="CDT test", region="ANOSY")
         patient = Patient.objects.create(last_name="TEST", sex="M", region="ANALAMANGA")
-        Sample.objects.create(code="26-9501", patient=patient, facility=cdt)
-        head, line = self.client.get(reverse("core:sample_list") + "?q=26-9501&export=csv").content.decode("utf-8-sig").splitlines()[:2]
+        Sample.objects.create(code="2026-9501", patient=patient, facility=cdt)
+        head, line = self.client.get(reverse("core:sample_list") + "?q=2026-9501&export=csv").content.decode("utf-8-sig").splitlines()[:2]
         self.assertEqual(dict(zip(head.split(";"), line.split(";")))["Région"], "ANOSY")
 
     def test_validation_sorted_by_rendered_date(self):
         from apps.diagnostic.models import Culture, Microscopy
-        s = Sample.objects.create(code="26-9502")
+        s = Sample.objects.create(code="2026-9502")
         old = Microscopy.objects.create(sample=s, method="ZN", grade="1+", test_date="2026-01-10")
         recent = Culture.objects.create(sample=s, medium="MGIT", inoculated_on="2025-12-01", result="NEGATIVE",
                                         result_date="2026-03-01")
         middle = GeneXpertTest.objects.create(sample=s, assay="ULTRA", mtb_result="LOW", test_date="2026-02-01")
         pending = Culture.objects.create(sample=s, medium="MGIT", inoculated_on="2026-04-01")
-        rows = self.client.get(reverse("core:validation") + "?q=26-9502").context["rows"]
+        rows = self.client.get(reverse("core:validation") + "?q=2026-9502").context["rows"]
         self.assertEqual([r["obj"] for r in rows], [recent, middle, old])   # culture en étuve : absente
         self.assertEqual(str(rows[0]["rendered"]), "2026-03-01")
 
     def test_culture_lists_by_medium(self):
         from apps.diagnostic.models import Culture
-        s = Sample.objects.create(code="26-9503")
+        s = Sample.objects.create(code="2026-9503")
         Culture.objects.create(sample=s, medium="MGIT", inoculated_on="2026-05-01")
         Culture.objects.create(sample=s, medium="MGIT", inoculated_on="2026-05-02")
         Culture.objects.create(sample=s, medium="LJ", inoculated_on="2026-05-01")
         url = reverse("diagnostic:culture_list") + "?medium=MGIT"
-        r = self.client.get(url + "&q=26-9503")
+        r = self.client.get(url + "&q=2026-9503")
         html = r.content.decode()
         self.assertEqual(len(r.context["object_list"]), 2)
         self.assertNotIn("Milieu", html)                                   # ni colonne ni filtre
         self.assertIn("<h1>Culture MGIT</h1>", html)
         self.assertIn('name="inoculated_on"', html)
         self.assertIn('<input type="hidden" name="medium" value="MGIT">', html)
-        self.assertEqual(len(self.client.get(url + "&q=26-9503&inoculated_on=2026-05-02").context["object_list"]), 1)
-        csv_text = self.client.get(url + "&q=26-9503&export=csv").content.decode("utf-8-sig")
+        self.assertEqual(len(self.client.get(url + "&q=2026-9503&inoculated_on=2026-05-02").context["object_list"]), 1)
+        csv_text = self.client.get(url + "&q=2026-9503&export=csv").content.decode("utf-8-sig")
         self.assertIn("Milieu", csv_text.splitlines()[0])                  # toujours présent dans l'export
         self.assertEqual(len(csv_text.strip().splitlines()), 3)
 
@@ -588,7 +588,7 @@ class SmokeTests(TestCase):
 
     def test_runs_list_their_samples(self):
         from apps.research.models import PCRAssay, PCRRun, SequencingLibrary, SequencingRun
-        s1, s2 = Sample.objects.create(code="26-9601"), Sample.objects.create(code="26-9602")
+        s1, s2 = Sample.objects.create(code="2026-9601"), Sample.objects.create(code="2026-9602")
         run = SequencingRun.objects.create(run_id="ONT-T1", platform="ONT_MINION")
         for i, s in enumerate((s1, s2)):
             SequencingLibrary.objects.create(run=run, sample=s, library_id=f"L{i}")
@@ -615,7 +615,7 @@ class SmokeTests(TestCase):
         pcr_run.save()
         p.refresh_from_db()
         self.assertEqual(p.outcome, "NEG")
-        self.assertContains(self.client.get(reverse("core:validation") + "?q=26-9601"), "Sweeney3")
+        self.assertContains(self.client.get(reverse("core:validation") + "?q=2026-9601"), "Sweeney3")
         # menu : Runs de séquençage et Runs PCR ; plus de liste par librairie
         page = self.client.get(reverse("research:run_list")).content.decode()
         self.assertIn("Runs PCR", page)
@@ -758,10 +758,10 @@ class UnvalidateAndStudiesTests(TestCase):
         b = Study.objects.create(project=p, code="B-ETUDE", name="Étude B")
         page = self.client.get(reverse("core:register")).content.decode()
         self.assertIn('type="checkbox" name="studies"', page)
-        r = self.client.post(reverse("core:register"), SmokeTests.wizard_data(self, code="26-9201", project=p.pk,
+        r = self.client.post(reverse("core:register"), SmokeTests.wizard_data(self, code="2026-9201", project=p.pk,
                                                                                studies=[a.pk, b.pk]))
         self.assertEqual(r.status_code, 302)
-        s = Sample.objects.get(code="26-9201")
+        s = Sample.objects.get(code="2026-9201")
         self.assertEqual(s.study, a)                                     # étude principale : la première
         self.assertEqual(s.studies_display, "A-ETUDE + B-ETUDE")
         self.assertIn("A-ETUDE + B-ETUDE", self.client.get(s.get_absolute_url()).content.decode())
@@ -786,15 +786,15 @@ class RegistrationFormeDateRenduTests(TestCase):
         page = self.client.get(reverse("core:register")).content.decode()
         self.assertIn('"%s": "ANALAMANGA"' % cdt.pk, page)                  # région de chaque CDT pour le formulaire
         self.assertIn('name="tb_site"', page)
-        data = SmokeTests.wizard_data(self, code="26-9301", sex="", tb_site="")
+        data = SmokeTests.wizard_data(self, code="2026-9301", sex="", tb_site="")
         r = self.client.post(reverse("core:register"), data)
         self.assertEqual(r.status_code, 200)
         self.assertIn("sex", r.context["form"].errors)
         self.assertIn("tb_site", r.context["form"].errors)
-        r = self.client.post(reverse("core:register"), SmokeTests.wizard_data(self, code="26-9302", tb_site="EXTRA",
+        r = self.client.post(reverse("core:register"), SmokeTests.wizard_data(self, code="2026-9302", tb_site="EXTRA",
                                                                                facility=cdt.pk, region="ANALAMANGA"))
         self.assertEqual(r.status_code, 302)
-        s = Sample.objects.get(code="26-9302")
+        s = Sample.objects.get(code="2026-9302")
         self.assertEqual((s.tb_site, s.tb_form), ("EXTRA", "Extra-pulmonaire"))   # saisie > type de prélèvement
         self.assertEqual(s.patient.region, "ANALAMANGA")
 
@@ -849,8 +849,8 @@ class PaillasseEtTriTests(TestCase):
     def test_tables_sorted_by_sample_code(self):
         from apps.core.models import sample_code_key
         from apps.diagnostic.models import Culture, Microscopy
-        codes = ["25-9999", "26-0002", "26-0010", "26-10000"]
-        samples = [Sample.objects.create(code=c, requested_analyses=[]) for c in ["26-0010", "25-9999", "26-10000", "26-0002"]]
+        codes = ["2025-9999", "2026-0002", "2026-0010", "2026-10000"]
+        samples = [Sample.objects.create(code=c, requested_analyses=[]) for c in ["2026-0010", "2025-9999", "2026-10000", "2026-0002"]]
         self.assertEqual(sorted(codes, key=sample_code_key), codes)
         page = self.client.get(reverse("core:sample_list"))
         self.assertEqual([o.code for o in page.context["object_list"]], codes[::-1])     # plus récents en haut
@@ -911,14 +911,14 @@ class VolumePrecisionNonConformityTests(TestCase):
         self.assertIn('name="volume_ml"', page)
         self.assertIn("Pour un type « Autres »", page)
         r = self.client.post(reverse("core:register"), SmokeTests.wizard_data(
-            self, code="26-9401", sample_type="OTHER", tb_site="EXTRA", type_detail=""))
+            self, code="2026-9401", sample_type="OTHER", tb_site="EXTRA", type_detail=""))
         self.assertEqual(r.status_code, 200)
         self.assertIn("type_detail", r.context["form"].errors)                # « Autres » : précision obligatoire
         r = self.client.post(reverse("core:register"), SmokeTests.wizard_data(
-            self, code="26-9402", sample_type="OTHER", tb_site="EXTRA", type_detail="Ganglion cervical",
+            self, code="2026-9402", sample_type="OTHER", tb_site="EXTRA", type_detail="Ganglion cervical",
             volume_ml="2.5"))
         self.assertEqual(r.status_code, 302)
-        s = Sample.objects.get(code="26-9402")
+        s = Sample.objects.get(code="2026-9402")
         self.assertEqual((s.type_detail, s.volume_ml), ("Ganglion cervical", D("2.5")))
         edit = self.client.get(reverse("core:register_edit", args=[s.pk])).content.decode()
         self.assertIn('value="2.50"', edit)

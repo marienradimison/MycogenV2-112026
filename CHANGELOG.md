@@ -40,6 +40,32 @@ des inventaires pour les rôles SL et MB).
 
 ---
 
+## 2026-12-23 — N° d'échantillon « année-numéro » ; données classées par année
+
+Migration : `core.0034_sample_code_annee` (renomme les n° existants « 26-0246 » → « 2026-0246 » et les codes
+d'aliquots qui en dérivent « 26-0246-2 » → « 2026-0246-2 » ; réversible). Après mise à jour : **sauvegarde**, puis
+`migrate`. Les étiquettes déjà imprimées au format court restent lisibles (voir ci-dessous).
+
+### Ajouté
+
+- **Filtre « Année »** sur toutes les listes liées aux échantillons (échantillons, résultats, cultures, incubations
+  QFT, aliquots, WGS…) : année du n° d'échantillon ; l'export CSV suit le filtre (fichier `…_2026.csv`).
+  Non-conformités : année de constat. *Fichiers : `apps/core/crud.py`, `templates/generic/list.html`*
+- **Validation** : filtre Année (onglets, compteurs, export `validation_global_2026_….csv`).
+- **Tableau de bord** : sélecteur d'année des indicateurs annuels (échantillons, Xpert, microscopies de l'année).
+
+### Modifié
+
+- **N° d'échantillon** : format `2026-0001` (année sur 4 chiffres) au lieu de `26-0001` ; numérotation reprise à
+  0001 chaque année. Un n° court saisi à l'enregistrement, dans l'import Excel, la plaque QFT, les messages
+  d'automates, la recherche ou les inventaires de la biobanque est reconnu et converti (26-0246 → 2026-0246 ;
+  aliquot 26-0246-2 → 2026-0246-2). Reprise de l'ancien LIMS : n° convertis au nouveau format.
+  *Fichiers : `apps/core/models.py`, `apps/core/register.py`, `apps/core/migrations/0034_sample_code_annee.py`*
+- **Compte rendu de résultats** : encadré **ÉCHANTILLON à gauche**, **PATIENT à droite**.
+  *Fichier : `templates/documents/result_report.html`*
+
+---
+
 ## 2026-12-23 — Matériels : import / export Excel ; import d'échantillons ; forme « TB latente » ; QuantiFERON : incubation
 
 Migrations : `quality.0008_equipment_responsible_name`, `core.0033_alter_sample_tb_site`,

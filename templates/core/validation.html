@@ -28,9 +28,9 @@
 {% else %}<div class="small text-muted mb-3"><i class="bi bi-eye"></i> Consultation et export : la validation est réservée aux rôles SL, MB et CDS.</div>{% endif %}
 
 <div class="d-flex flex-wrap gap-2 mb-3 validation-tabs">
-  <a class="btn btn-sm {% if not f.analyse %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?{% if f.projet %}projet={{ f.projet }}&{% endif %}{% if f.statut %}statut={{ f.statut }}{% endif %}">Tous les tests <span class="badge text-bg-light">{{ total }}</span></a>
+  <a class="btn btn-sm {% if not f.analyse %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?{% if f.annee %}annee={{ f.annee }}&{% endif %}{% if f.projet %}projet={{ f.projet }}&{% endif %}{% if f.statut %}statut={{ f.statut }}{% endif %}">Tous les tests <span class="badge text-bg-light">{{ total }}</span></a>
   {% for t in tabs %}
-    <a class="btn btn-sm {% if f.analyse == t.key %}btn-primary{% else %}btn-outline-secondary{% endif %}{% if not t.count %} opacity-75{% endif %}" href="?analyse={{ t.key }}{% if f.projet %}&projet={{ f.projet }}{% endif %}{% if f.statut %}&statut={{ f.statut }}{% endif %}">
+    <a class="btn btn-sm {% if f.analyse == t.key %}btn-primary{% else %}btn-outline-secondary{% endif %}{% if not t.count %} opacity-75{% endif %}" href="?analyse={{ t.key }}{% if f.annee %}&annee={{ f.annee }}{% endif %}{% if f.projet %}&projet={{ f.projet }}{% endif %}{% if f.statut %}&statut={{ f.statut }}{% endif %}">
       <i class="bi {{ t.crud.icon }}"></i> {{ t.title }} <span class="badge text-bg-light">{{ t.count }}</span></a>
   {% endfor %}
 </div>
@@ -47,6 +47,10 @@
         <input class="form-control form-control-sm" name="q" value="{{ f.q }}" placeholder="N° échantillon, patient…"></div>
       <div class="col-md-2"><label class="form-label small mb-0" title="Date de rendu du résultat">Rendu du</label><input class="form-control form-control-sm" type="date" name="du" value="{{ f.du }}"></div>
       <div class="col-md-2"><label class="form-label small mb-0" title="Date de rendu du résultat">au</label><input class="form-control form-control-sm" type="date" name="au" value="{{ f.au }}"></div>
+      <div class="col-md-1"><label class="form-label small mb-0">Année</label>
+        <select class="form-select form-select-sm" name="annee" onchange="this.form.submit()"><option value="">Toutes</option>
+          {% for y in years %}<option value="{{ y }}" {% if f.annee == y|stringformat:'s' %}selected{% endif %}>{{ y }}</option>{% endfor %}
+        </select></div>
       <div class="col-md-2"><label class="form-label small mb-0">Projet</label>
         <select class="form-select form-select-sm" name="projet"><option value="">Tous</option>
           {% for p in projects %}<option value="{{ p.pk }}" {% if f.projet == p.pk|stringformat:'s' %}selected{% endif %}>{{ p.code }}</option>{% endfor %}

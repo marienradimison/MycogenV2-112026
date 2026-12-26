@@ -103,7 +103,7 @@ def message_action(request, pk):
     elif action in ("assign", "retry"):
         sample = None
         if action == "assign":
-            sample = Sample.objects.filter(code__iexact=request.POST.get("sample_code", "").strip()).first()
+            sample = Sample.find(request.POST.get("sample_code", ""))
             if sample is None:
                 messages.error(request, "Code échantillon introuvable.")
                 return redirect(msg)

@@ -10,7 +10,7 @@ from apps.core.models import Patient, Sample
 
 from .models import Microscopy, QFTRun, Quantiferon
 
-# Plaque de la fiche 26-5483 (DO des standards et de l'échantillon)
+# Plaque de la fiche 2026-5483 (DO des standards et de l'échantillon)
 STANDARDS = {"s1_od1": D("1.005"), "s1_od2": D("1.005"), "s2_od1": D("0.290"), "s2_od2": D("0.284"),
              "s3_od1": D("0.079"), "s3_od2": D("0.079"), "s4_od1": D("0.007"), "s4_od2": D("0.007")}
 
@@ -21,7 +21,7 @@ class QuantiferonGeneratorTests(TestCase):
         call_command("init_mycogen", verbosity=0)
         cls.admin = User.objects.create_superuser("adm", "a@example.org", "x", first_name="Marien")
         p = Patient.objects.create(last_name="Ranaivoson", first_name="Francois", code="P-TASA-008")
-        cls.sample = Sample.objects.create(code="26-5483", patient=p, requester="Dr Test")
+        cls.sample = Sample.objects.create(code="2026-5483", patient=p, requester="Dr Test")
         cls.plate = QFTRun.objects.create(run_id="QFT-2026-11-04", operator=cls.admin, kit_lot="58108959", **STANDARDS)
 
     def setUp(self):
@@ -68,14 +68,14 @@ class QuantiferonGeneratorTests(TestCase):
 
     def test_batch_entry_sheet_and_result_view(self):
         url = reverse("diagnostic:qftrun_add_results", args=[self.plate.pk])
-        r = self.client.post(url, {"sample": ["26-5483", "99-9999", ""],
+        r = self.client.post(url, {"sample": ["2026-5483", "99-9999", ""],
                                    "od_nil": ["0.031", "0.05", ""], "od_tb1": ["0.248", "0.1", ""],
                                    "od_tb2": ["0.178", "0.1", ""], "od_mitogen": [">4", "1.2", ""]}, follow=True)
         self.assertContains(r, "1 résultat(s) ajouté(s)")
         self.assertContains(r, "99-9999 : échantillon introuvable")
         q = Quantiferon.objects.get(sample=self.sample, run=self.plate)
         sheet = self.client.get(reverse("diagnostic:quantiferon_sheet", args=[q.pk])).content.decode()
-        for text in ("Résultats QuantiFERONS", "Test ELISA valide", "RANAIVOSON FRANCOIS | 26-5483 | P-TASA-008", "0,86",
+        for text in ("Résultats QuantiFERONS", "Test ELISA valide", "RANAIVOSON FRANCOIS | 2026-5483 | P-TASA-008", "0,86",
                      "&gt; 10#", "&gt; 10¶", "POSITIF", "Réussi", "4,000", "La valeur OD saisie est non numérique"):
             self.assertIn(text, sheet)
         # résultat non validé : pas de mention « Résultat non validé » ni d'encadré de validation
@@ -123,7 +123,7 @@ class ResultViewTests(TestCase):
     def test_result_preview_template(self):
         self.client.force_login(self.admin)
         p = Patient.objects.create(last_name="Ratsimanana", first_name="Jean Michel", code="PAT-014582")
-        s = Sample.objects.create(code="26-5675", patient=p)
+        s = Sample.objects.create(code="2026-5675", patient=p)
         m = Microscopy.objects.create(sample=s, grade="NEG", method="FM")
         m.result_status, m.validated_at = "VALIDATED", m.created_at      # validé sans validateur (reprise)
         m.save()

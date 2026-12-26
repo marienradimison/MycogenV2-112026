@@ -11,7 +11,7 @@
   <input type="hidden" name="onglet" value="{% if tab == 'journal' or tab == 'audit' %}{{ tab }}{% else %}dossier{% endif %}">
   <i class="bi bi-search text-muted"></i>
   <input class="form-control" style="max-width:26rem" name="q" value="{{ q }}" autofocus
-         placeholder="Code d'aliquot, n° d'échantillon ou nom de boîte (ex. 26-4244, SCH-2026-01)">
+         placeholder="Code d'aliquot, n° d'échantillon ou nom de boîte (ex. 2026-4244, SCH-2026-01)">
   {% if tab == "journal" %}
     <label class="small d-flex align-items-center gap-1">Du <input type="date" class="form-control form-control-sm" name="du" value="{{ filters.du }}"></label>
     <label class="small d-flex align-items-center gap-1">au <input type="date" class="form-control form-control-sm" name="au" value="{{ filters.au }}"></label>

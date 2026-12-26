@@ -6,6 +6,7 @@ modification, suppression et validation des résultats, avec permissions Django
 et journal d'audit.
 """
 import csv
+import re
 from urllib.parse import urlencode
 from functools import reduce
 import operator
@@ -85,7 +86,7 @@ class Crud:
                  form_class=None, title=None, icon="bi-table", detail_template=None,
                  form_template=None, ordering=None, group=None, extra_context=None, exclude_urls=(), create_url=None, update_url=None, exporter=None,
                  date_filters=(), hidden_filters=(), list_title=None,
-                 header_links=(), list_tabs=None, queryset=None, parent=None):
+                 header_links=(), list_tabs=None, queryset=None, parent=None, year_field=None):
         self.model = model
         self.prefix = prefix
         self.fields = fields
@@ -111,10 +112,34 @@ class Crud:
         self.list_tabs = list_tabs  # callable → onglets affichés au-dessus de la liste
         self.header_links = header_links  # [(libellé, nom d'URL, icône)] affichés en tête de liste
         self.parent = parent  # champ de l'objet parent (ex. « run ») : cible du bouton « Préc. » de la fiche
+        # filtre « Année » : par défaut l'année du n° d'échantillon (échantillons et objets liés à un échantillon)
+        self.year_field = year_field if year_field is not None else self.default_year_field()
         self.namespace = model.url_base.split(":")[0]
         REGISTRY[model] = self
 
     # -- helpers ---------------------------------------------------------
+    def default_year_field(self):
+        from .models import Sample
+        if self.model is Sample:
+            return "code"
+        try:
+            f = self.model._meta.get_field("sample")
+        except Exception:
+            return ""
+        return "sample__code" if getattr(f, "related_model", None) is Sample else ""
+
+    def year_filter(self, request):
+        from .models import data_years
+        if not self.year_field:
+            return None
+        base = self.queryset() if self.queryset else self.model.objects.all()
+        years = data_years(base, self.year_field)
+        value = request.GET.get("annee", "")
+        if not years and not value:
+            return None
+        return {"name": "annee", "label": "Année", "all": "toutes",
+                "choices": [(str(y), f"Année {y}") for y in years], "value": value}
+
     def default_ordering(self):
         """Échantillons et résultats : par N° d'échantillon, les plus récents en haut ; cultures : les plus anciens."""
         from .models import Sample, TestResult, sample_code_order
@@ -220,13 +245,21 @@ class Crud:
                     d = parse_date(self.request.GET.get(name) or "")
                     if d:
                         qs = qs.filter(**{name: d})
+                if crud.year_field:
+                    from .models import filter_year
+                    qs = filter_year(qs, crud.year_field, self.request.GET.get("annee"))
                 return qs
 
             def get(self, request, *args, **kwargs):
                 if request.GET.get("export") == "csv":
                     if crud.exporter:
-                        return crud.exporter(self.get_queryset())
-                    return self.export(self.get_queryset())
+                        resp = crud.exporter(self.get_queryset())
+                    else:
+                        resp = self.export(self.get_queryset())
+                    year = request.GET.get("annee", "")
+                    if year.isdigit() and resp.has_header("Content-Disposition"):   # fichier de l'année : …_2026.csv
+                        resp["Content-Disposition"] = re.sub(r'(\.\w+)"', rf'_{year}\1"', resp["Content-Disposition"], count=1)
+                    return resp
                 return super().get(request, *args, **kwargs)
 
             def export(self, qs):
@@ -263,6 +296,9 @@ class Crud:
                     takes_request = bool(inspect.signature(crud.list_tabs).parameters)
                     ctx["tabs"] = crud.list_tabs(self.request) if takes_request else crud.list_tabs()
                 ctx["filters"] = crud.filters(self.request)
+                year = crud.year_filter(self.request)
+                if year:
+                    ctx["filters"].insert(0, year)
                 params = self.request.GET.copy()
                 params.pop("page", None)
                 ctx["querystring"] = params.urlencode()
